@@ -6,11 +6,11 @@ services:
     container_name: bidaplatform_db
     restart: always
     environment:
-      POSTGRES_DB: bidaplatform
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mysecretpassword
+      POSTGRES_DB: ${POSTGRES_DB:-bidaplatform}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mysecretpassword}
     ports:
-      - "5432:5432"
+      - "${DB_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
@@ -24,24 +24,25 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - ASPNETCORE_ENVIRONMENT=Production
-      - ASPNETCORE_URLS=http://+:8080
-      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=bidaplatform;Username=postgres;Password=mysecretpassword
-      - Security__EncryptionKey=dGhpcyBpcyBhIHNlY3VyZSAzMi1ieXRlIGtleSEhISE= # Valid 32-byte Base64 key for development
-      - Jwt__Issuer=BidaPlatform
-      - Jwt__Audience=BidaPlatform.Client
-      - Jwt__SecretKey=SuperSecretJWTKeyThatIsAtLeast256BitsLongToSecureOurApplication!
-      - Jwt__AccessTokenExpirationMinutes=15
-      - Jwt__RefreshTokenExpirationDays=7
-      - Email__From=no-reply@bidaplatform.com
-      - Email__FromName=BidaPlatform System
-      - Email__SmtpHost=smtp.gmail.com
-      - Email__SmtpPort=587
-      - Email__Username=placeholder_email@gmail.com
-      - Email__Password=placeholder_password
-      - IoT__Enabled=false # Run in cloud mode (non-local LAN) within Docker container
+      - ASPNETCORE_ENVIRONMENT=${ASPNETCORE_ENVIRONMENT:-Production}
+      - ASPNETCORE_URLS=${ASPNETCORE_URLS:-http://+:8080}
+      - ConnectionStrings__DefaultConnection=${ConnectionStrings__DefaultConnection:-Host=db;Port=5432;Database=bidaplatform;Username=postgres;Password=mysecretpassword}
+      - Security__EncryptionKey=${Security__EncryptionKey:-dGhpcyBpcyBhIHNlY3VyZSAzMi1ieXRlIGtleSEhISE=}
+      - Jwt__Issuer=${Jwt__Issuer:-BidaPlatform}
+      - Jwt__Audience=${Jwt__Audience:-BidaPlatform.Client}
+      - Jwt__SecretKey=${Jwt__SecretKey:-SuperSecretJWTKeyThatIsAtLeast256BitsLongToSecureOurApplication!}
+      - Jwt__AccessTokenExpirationMinutes=${Jwt__AccessTokenExpirationMinutes:-15}
+      - Jwt__RefreshTokenExpirationDays=${Jwt__RefreshTokenExpirationDays:-7}
+      - Email__From=${Email__From:-no-reply@bidaplatform.com}
+      - Email__FromName=${Email__FromName:-BidaPlatform System}
+      - Email__SmtpHost=${Email__SmtpHost:-smtp.gmail.com}
+      - Email__SmtpPort=${Email__SmtpPort:-587}
+      - Email__Username=${Email__Username:-placeholder_email@gmail.com}
+      - Email__Password=${Email__Password:-placeholder_password}
+      - IoT__Enabled=${IoT__Enabled:-false}
     depends_on:
       - db
 
 volumes:
   postgres_data:
+

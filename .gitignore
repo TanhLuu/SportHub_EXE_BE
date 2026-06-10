@@ -367,3 +367,5 @@ FodyWeavers.xsd
 # ===============================
 appsettings.Secrets.json
 appsettings.Development.json
+.env
+

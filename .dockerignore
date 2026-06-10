@@ -1,0 +1,14 @@
+**/.git
+**/.vs
+**/.vscode
+**/bin
+**/obj
+**/out
+**/publish
+**/logs
+**/.idea
+**/appsettings.Secrets.json
+**/appsettings.Development.json
+Dockerfile
+docker-compose.yml
+.dockerignore

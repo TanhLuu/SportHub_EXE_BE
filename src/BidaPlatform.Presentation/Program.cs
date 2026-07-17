@@ -14,8 +14,63 @@ using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi.Models;
 
-
 var builder = WebApplication.CreateBuilder(args);
+
+// =====================================================
+// LOAD ENVIRONMENT VARIABLES FROM .ENV
+// =====================================================
+var searchDirs = new[]
+{
+    Directory.GetCurrentDirectory(),
+    AppContext.BaseDirectory,
+    builder.Environment.ContentRootPath
+};
+
+string? dotenvPath = null;
+foreach (var startDir in searchDirs)
+{
+    if (string.IsNullOrEmpty(startDir)) continue;
+    var dir = new DirectoryInfo(startDir);
+    while (dir != null)
+    {
+        var testPath = Path.Combine(dir.FullName, ".env");
+        if (File.Exists(testPath))
+        {
+            dotenvPath = testPath;
+            break;
+        }
+        dir = dir.Parent;
+    }
+    if (dotenvPath != null) break;
+}
+
+if (dotenvPath != null)
+{
+    foreach (var line in File.ReadAllLines(dotenvPath))
+    {
+        if (string.IsNullOrWhiteSpace(line) || line.StartsWith("#"))
+            continue;
+
+        var parts = line.Split('=', 2);
+        if (parts.Length == 2)
+        {
+            var key = parts[0].Trim();
+            var value = parts[1].Trim();
+            
+            // Set environment variable
+            Environment.SetEnvironmentVariable(key, value);
+            
+            // Also directly load into Configuration to override appsettings values
+            builder.Configuration[key] = value;
+            builder.Configuration[key.Replace("__", ":")] = value;
+        }
+    }
+}
+
+// Re-add environment variables provider so the variables loaded from .env are picked up
+builder.Configuration.AddEnvironmentVariables();
+
+
 
 // =====================================================
 // CONFIGURATION – LOAD SECRETS SAFELY

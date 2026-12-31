@@ -19,7 +19,7 @@ public class UpdateSubscriptionHandler : IRequestHandler<UpdateSubscriptionComma
     public async Task<SubscriptionResponse> Handle(UpdateSubscriptionCommand request, CancellationToken ct)
     {
         var subscription = await _subscriptionRepository.GetByIdAsync(request.SubscriptionId, ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy gói quán");
+            ?? throw new NotFoundException("Không tìm thấy gói quán");
 
         if (request.Request.Plan.HasValue) subscription.Plan = request.Request.Plan.Value;
         if (request.Request.StartDate.HasValue) subscription.StartDate = DateTime.SpecifyKind(request.Request.StartDate.Value, DateTimeKind.Utc);

@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -12,8 +13,13 @@ namespace BidaPlatform.Presentation.Controllers;
 public class RevenueController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ICurrentUserContext _currentUser;
 
-    public RevenueController(IMediator mediator) => _mediator = mediator;
+    public RevenueController(IMediator mediator, ICurrentUserContext currentUser)
+    {
+        _mediator = mediator;
+        _currentUser = currentUser;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetRevenueSummary(
@@ -24,8 +30,8 @@ public class RevenueController : ControllerBase
         if (period is not ("day" or "week" or "month" or "year"))
             return BadRequest(new { message = "period phải là 'day', 'week', 'month' hoặc 'year'." });
 
-        var userId = Guid.Parse(User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-        var result = await _mediator.Send(new GetRevenueSummaryQuery(userId, venueId, period, date));
+        var result = await _mediator.Send(new GetRevenueSummaryQuery(
+            _currentUser.UserId, _currentUser.ResolveVenueId(venueId), period, date));
         return Ok(result);
     }
 }

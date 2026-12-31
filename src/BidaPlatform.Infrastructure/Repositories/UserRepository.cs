@@ -1,142 +1,44 @@
 using BidaPlatform.Domain.Entities;
 using BidaPlatform.Domain.Interfaces;
 using BidaPlatform.Infrastructure.Identity;
-using BidaPlatform.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 
 namespace BidaPlatform.Infrastructure.Repositories;
 
+/// <summary>
+/// Email and full name are encrypted by the value converters in UserConfiguration,
+/// so this class and its callers only see plain text.
+/// </summary>
 public class UserRepository : IUserRepository
 {
     private readonly AppDbContext _db;
+
     public UserRepository(AppDbContext db) => _db = db;
 
-    public async Task<IEnumerable<User>> GetListUser()
-    {
-        var users = await _db.Users
-            .AsNoTracking()
-            .ToListAsync();
+    public Task<List<User>> GetAllWithVenueAsync(CancellationToken ct = default)
+        => _db.Users.AsNoTracking().Include(x => x.Venue).ToListAsync(ct);
 
-        users.ForEach(Decrypt);
-        return users;
-    }
-
-    public async Task<IEnumerable<User>> GetListUserWithVenue()
-    {
-        var users = await _db.Users
-            .AsNoTracking()
+    public Task<List<User>> GetByVenueAsync(Guid venueId, CancellationToken ct = default)
+        => _db.Users.AsNoTracking()
             .Include(x => x.Venue)
-            .ToListAsync();
-
-        users.ForEach(Decrypt);
-        return users;
-    }
-
-    public async Task<User?> GetByEmailAsync(
-        string email,
-        CancellationToken ct = default)
-    {
-        var encrypted = EncryptionHelper.EncryptDeterministic(email);
-
-        var user = await _db.Users
-            .AsNoTracking()
-            .Include(x => x.AuthTokens)
-            .FirstOrDefaultAsync(x =>
-                x.Email == encrypted &&
-                x.IsActive,
-                ct);
-
-        if (user != null) Decrypt(user);
-        return user;
-    }
-
-    public async Task<User?> GetByIdAsync(
-        Guid id,
-        CancellationToken ct = default)
-    {
-        var user = await _db.Users
-            .AsNoTracking()
-            .Include(x => x.AuthTokens)
-            .FirstOrDefaultAsync(x => x.Id == id, ct);
-
-        if (user != null) Decrypt(user);
-        return user;
-    }
-
-    public async Task AddAsync(User user, CancellationToken ct = default)
-    {
-        Encrypt(user);
-        await _db.Users.AddAsync(user, ct);
-    }
-
-    public void Update(User user)
-    {
-        Encrypt(user);
-        _db.Users.Update(user);
-    }
-
-    public void UpdateV1(User user) => _db.Users.Update(user);
-
-    public void UpdatePasswordOnly(User user)
-    {
-        var entry = _db.Entry(user);
-        entry.Property(x => x.Password).IsModified = true;
-    }
-
-    public void Remove(User user) => _db.Users.Remove(user);
-
-    public async Task<List<User>> GetUsersByRoleAsync(string role, CancellationToken ct = default)
-        => await _db.Users
-            .AsNoTracking()
-            .Where(x => x.Role == role && x.IsActive)
+            .Where(x => x.VenueId == venueId)
             .ToListAsync(ct);
 
-    public async Task<List<User>> GetUsersByVenueAsync(Guid venueId, CancellationToken ct = default)
-    {
-        var users = await _db.Users
-            .AsNoTracking()
-            .Where(x => x.VenueId == venueId && x.IsActive)
-            .ToListAsync(ct);
+    public Task<User?> GetByEmailAsync(string email, CancellationToken ct = default)
+        => _db.Users.FirstOrDefaultAsync(x => x.Email == email, ct);
 
-        users.ForEach(Decrypt);
-        return users;
-    }
-
-    public Task<User?> GetByIdWithoutDecryptAsync(Guid id, CancellationToken ct = default)
+    public Task<User?> GetByIdAsync(Guid id, CancellationToken ct = default)
         => _db.Users.FirstOrDefaultAsync(x => x.Id == id, ct);
 
-    public Task<User?> GetByEmailWithoutDecryptAsync(string email, CancellationToken ct = default)
-    {
-        var encrypted = EncryptionHelper.EncryptDeterministic(email);
-        return _db.Users.FirstOrDefaultAsync(
-            x => x.Email == encrypted && x.IsActive,
-            ct);
-    }
+    public Task<User?> GetByIdWithTokensAsync(Guid id, CancellationToken ct = default)
+        => _db.Users.Include(x => x.AuthTokens).FirstOrDefaultAsync(x => x.Id == id, ct);
+
+    public Task<bool> EmailExistsAsync(string email, Guid? exceptUserId = null, CancellationToken ct = default)
+        => _db.Users.AnyAsync(x => x.Email == email && x.Id != exceptUserId, ct);
+
+    public async Task AddAsync(User user, CancellationToken ct = default)
+        => await _db.Users.AddAsync(user, ct);
 
     public Task<int> SaveChangesAsync(CancellationToken ct = default)
         => _db.SaveChangesAsync(ct);
-
-    public void Deactivate(User user)
-    {
-        user.IsActive = false;
-        _db.Users.Update(user);
-    }
-
-    public void Activate(User user)
-    {
-        user.IsActive = true;
-        _db.Users.Update(user);
-    }
-
-    private static void Encrypt(User u)
-    {
-        u.Email = EncryptionHelper.EncryptDeterministic(u.Email);
-        u.FullName = EncryptionHelper.Encrypt(u.FullName);
-    }
-
-    private static void Decrypt(User u)
-    {
-        u.Email = EncryptionHelper.DecryptDeterministic(u.Email);
-        u.FullName = EncryptionHelper.Decrypt(u.FullName);
-    }
 }

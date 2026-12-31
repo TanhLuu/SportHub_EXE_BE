@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Common.Options;
 using BidaPlatform.Application;
 using BidaPlatform.Application.Interfaces;
 using BidaPlatform.Application.Services;
@@ -8,7 +9,6 @@ using BidaPlatform.Infrastructure.Repositories;
 using BidaPlatform.Infrastructure.Security;
 using BidaPlatform.Infrastructure.Services;
 using FluentValidation;
-using FluentValidation.AspNetCore;
 using MediatR;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
@@ -27,14 +27,11 @@ namespace BidaPlatform.Presentation.Extensions
             this IServiceCollection services,
             IConfiguration config)
         {
-            if (!Environment.GetEnvironmentVariable("ASPNETCORE_ENVIRONMENT")?.Equals("Testing") ?? true)
-            {
-                services.AddDbContext<AppDbContext>(options =>
-                    options.UseNpgsql(
-                        config.GetConnectionString("DefaultConnection"),
-                        b => b.MigrationsAssembly("BidaPlatform.Infrastructure")
-                    ));
-            }
+            services.AddDbContext<AppDbContext>(options =>
+                options.UseNpgsql(
+                    config.GetConnectionString("DefaultConnection"),
+                    b => b.MigrationsAssembly("BidaPlatform.Infrastructure")
+                ));
 
             var encryptionKey = config["Security:EncryptionKey"];
             if (string.IsNullOrWhiteSpace(encryptionKey))
@@ -47,6 +44,11 @@ namespace BidaPlatform.Presentation.Extensions
 
             var jwtSettings = config.GetSection("Jwt").Get<JwtSettings>()
                 ?? throw new InvalidOperationException("Jwt settings are not configured.");
+
+            // HMAC-SHA256 needs a key of at least 256 bits.
+            if (Encoding.UTF8.GetByteCount(jwtSettings.SecretKey ?? string.Empty) < 32)
+                throw new InvalidOperationException(
+                    "Jwt:SecretKey must be configured with at least 32 characters.");
 
             services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 .AddJwtBearer(options =>
@@ -62,11 +64,23 @@ namespace BidaPlatform.Presentation.Extensions
                         ValidIssuer = jwtSettings.Issuer,
                         ValidAudience = jwtSettings.Audience,
                         IssuerSigningKey = new SymmetricSecurityKey(
-                            Encoding.UTF8.GetBytes(jwtSettings.SecretKey)
+                            Encoding.UTF8.GetBytes(jwtSettings.SecretKey!)
                         ),
                         ClockSkew = TimeSpan.FromSeconds(30),
                         NameClaimType = ClaimTypes.NameIdentifier,
                         RoleClaimType = "role"
+                    };
+
+                    // Browsers cannot send headers with WebSockets, so SignalR uses the query string.
+                    options.Events = new JwtBearerEvents
+                    {
+                        OnMessageReceived = context =>
+                        {
+                            if (context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                                context.Token = context.Request.Query["access_token"];
+
+                            return Task.CompletedTask;
+                        }
                     };
                 });
 
@@ -102,6 +116,10 @@ namespace BidaPlatform.Presentation.Extensions
                 client.Timeout = TimeSpan.FromSeconds(30);
             });
 
+            services.AddSingleton(
+                config.GetSection(FrontendOptions.SectionName).Get<FrontendOptions>()
+                    ?? new FrontendOptions());
+            services.AddScoped<AccountService>();
             services.AddScoped<ITokenService, TokenService>();
             services.AddScoped<IEmailService, EmailService>();
 

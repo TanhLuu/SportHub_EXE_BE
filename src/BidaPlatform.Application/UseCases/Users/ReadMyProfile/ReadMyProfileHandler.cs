@@ -21,10 +21,10 @@ public class ReadMyProfileHandler
         var user = await _userRepo.GetByIdAsync(request.UserId, ct);
 
         if (user == null)
-            throw new KeyNotFoundException("Không tìm thấy người dùng");
+            throw new NotFoundException("Không tìm thấy người dùng");
 
         if (!user.IsActive)
-            throw new UnauthorizedAccessException("Tài khoản đã bị vô hiệu hóa");
+            throw new ForbiddenException("Tài khoản đã bị vô hiệu hóa");
 
         return new ReadMyProfileResponse
         {

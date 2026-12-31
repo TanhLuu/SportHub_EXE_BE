@@ -18,16 +18,13 @@ public class DeleteTableHandler : IRequestHandler<DeleteTableCommand>
 
     public async Task Handle(DeleteTableCommand request, CancellationToken ct)
     {
-        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, UserRole.Manager.ToString(), request.VenueId, request.VenueId, ct);
-
         var table = await _tableRepo.GetByIdAsync(request.TableId, ct)
-            ?? throw new KeyNotFoundException($"Không tìm thấy bàn {request.TableId}");
+            ?? throw new NotFoundException($"Không tìm thấy bàn {request.TableId}");
 
-        if (table.VenueId != request.VenueId)
-            throw new UnauthorizedAccessException("Không thể xóa bàn của quán khác");
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, table.VenueId, ct);
 
         if (table.Status == BilliardTableStatus.Playing)
-            throw new InvalidOperationException("Không thể xóa bàn đang có session chơi.");
+            throw new ConflictException("Không thể xóa bàn đang có session chơi.");
 
         table.IsActive = false;
         table.UpdatedAt = DateTime.UtcNow;

@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Interfaces;
 using MediatR;
 using BidaPlatform.Application.Models.Sessions.ViewSessions;
 using BidaPlatform.Domain.Interfaces;
@@ -8,17 +9,21 @@ public class ReadTableSessionsHandler : IRequestHandler<ReadTableSessionsQuery, 
 {
     private readonly IBilliardSessionRepository _sessionRepo;
     private readonly IBilliardTableRepository _tableRepo;
+    private readonly IVenueAccessChecker _venueAccessChecker;
 
-    public ReadTableSessionsHandler(IBilliardSessionRepository sessionRepo, IBilliardTableRepository tableRepo)
+    public ReadTableSessionsHandler(IBilliardSessionRepository sessionRepo, IBilliardTableRepository tableRepo, IVenueAccessChecker venueAccessChecker)
     {
         _sessionRepo = sessionRepo;
         _tableRepo = tableRepo;
+        _venueAccessChecker = venueAccessChecker;
     }
 
     public async Task<IEnumerable<SessionResponse>> Handle(ReadTableSessionsQuery request, CancellationToken ct)
     {
         var table = await _tableRepo.GetByIdAsync(request.TableId, ct)
-            ?? throw new KeyNotFoundException($"Không tìm thấy bàn {request.TableId}");
+            ?? throw new NotFoundException($"Không tìm thấy bàn {request.TableId}");
+
+        await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, table.VenueId, ct);
 
         var sessions = await _sessionRepo.GetByTableIdAsync(request.TableId, ct);
 

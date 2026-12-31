@@ -1,4 +1,7 @@
+﻿using BidaPlatform.Application.Common.Options;
+using BidaPlatform.Domain.Enums;
 using MediatR;
+using Microsoft.Extensions.Logging;
 using System.Security.Cryptography;
 using BidaPlatform.Domain.Entities;
 using BidaPlatform.Domain.Interfaces;
@@ -10,15 +13,21 @@ public class ForgotPasswordHandler : IRequestHandler<ForgotPasswordCommand>
     private readonly IUserRepository _userRepo;
     private readonly IAuthTokenRepository _tokenRepo;
     private readonly IEmailService _emailService;
+    private readonly FrontendOptions _frontend;
+    private readonly ILogger<ForgotPasswordHandler> _logger;
 
     public ForgotPasswordHandler(
         IUserRepository userRepo,
         IAuthTokenRepository tokenRepo,
-        IEmailService emailService)
+        IEmailService emailService,
+        FrontendOptions frontend,
+        ILogger<ForgotPasswordHandler> logger)
     {
         _userRepo = userRepo;
         _tokenRepo = tokenRepo;
         _emailService = emailService;
+        _frontend = frontend;
+        _logger = logger;
     }
 
     public async Task Handle(
@@ -39,6 +48,7 @@ public class ForgotPasswordHandler : IRequestHandler<ForgotPasswordCommand>
         {
             Id = Guid.NewGuid(),
             UserId = user.Id,
+            Type = AuthTokenType.PasswordReset,
 
             AccessToken = string.Empty,
             RefreshToken = resetToken,
@@ -48,31 +58,39 @@ public class ForgotPasswordHandler : IRequestHandler<ForgotPasswordCommand>
             IsRevoked = false
         };
 
-        await _tokenRepo.SaveResetTokenAsync(resetEntity, ct);
+        await _tokenRepo.SaveTokenAsync(resetEntity, ct);
         await _tokenRepo.SaveChangeAsync(ct);
 
         var resetLink =
-            $"http://localhost:5173/reset-password?token={Uri.EscapeDataString(resetToken)}";
+            _frontend.BuildUrl($"reset-password?token={Uri.EscapeDataString(resetToken)}");
 
 
-        await _emailService.SendAsync(
-            user.Email,
-            "Reset mật khẩu BidaPlatform",
-            $"""
-            Xin chào,
+        try
+        {
+            await _emailService.SendAsync(
+                user.Email,
+                "Reset mật khẩu BidaPlatform",
+                $"""
+                Xin chào,
 
-            Bạn đã yêu cầu reset mật khẩu.
+                Bạn đã yêu cầu reset mật khẩu.
 
-            Vui lòng click link dưới đây để đặt mật khẩu mới
-            (link chỉ có hiệu lực trong 15 phút):
+                Vui lòng click link dưới đây để đặt mật khẩu mới
+                (link chỉ có hiệu lực trong 15 phút):
 
-            {resetLink}
+                {resetLink}
 
-            Nếu không phải bạn, hãy bỏ qua email này.
+                Nếu không phải bạn, hãy bỏ qua email này.
 
-            --
-            BidaPlatform System
-            """
-        );
+                --
+                BidaPlatform System
+                """
+            );
+        }
+        catch (Exception ex)
+        {
+            // An error response here would tell the caller that the account exists.
+            _logger.LogError(ex, "Could not send the password reset email for user {UserId}", user.Id);
+        }
     }
 }

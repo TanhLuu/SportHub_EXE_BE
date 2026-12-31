@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Common.Errors;
 using BidaPlatform.Application.Interfaces;
 using BidaPlatform.Application.Models.AI;
 using BidaPlatform.Domain.Entities;
@@ -32,7 +33,7 @@ public class AiInsightService : IAiInsightService
         await _subscriptionAccessService.EnsurePremiumVenueAsync(venueId, ct);
 
         var venue = await _venueRepository.GetByIdAsync(venueId, ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy quán");
+            ?? throw new NotFoundException("Không tìm thấy quán");
 
         var query = _dbContext.BilliardSessions
             .Where(x => x.VenueId == venueId && x.TotalPrice != null);

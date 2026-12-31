@@ -7,8 +7,6 @@ namespace BidaPlatform.Application.UseCases.AI.GetAiAnalysisHistory;
 
 public record GetAiAnalysisHistoryQuery(
     Guid ActorUserId,
-    string ActorRole,
-    Guid? ActorVenueId,
     Guid VenueId,
     DateTime? FromDate,
     DateTime? ToDate) : IRequest<IReadOnlyList<AiAnalysisHistoryResponse>>;
@@ -28,8 +26,7 @@ public class GetAiAnalysisHistoryHandler : IRequestHandler<GetAiAnalysisHistoryQ
 
     public async Task<IReadOnlyList<AiAnalysisHistoryResponse>> Handle(GetAiAnalysisHistoryQuery request, CancellationToken ct)
     {
-        await _venueAccessChecker.EnsureCanAccessVenueAsync(
-            request.ActorUserId, request.ActorRole, request.ActorVenueId, request.VenueId, ct);
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, request.VenueId, ct);
 
         var history = await _historyRepo.GetByVenueIdAsync(request.VenueId, request.FromDate, request.ToDate, 20, ct);
 

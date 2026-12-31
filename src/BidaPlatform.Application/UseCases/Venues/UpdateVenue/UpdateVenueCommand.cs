@@ -6,7 +6,7 @@ using BidaPlatform.Domain.Interfaces;
 
 namespace BidaPlatform.Application.UseCases.Venues.UpdateVenue;
 
-public record UpdateVenueCommand(Guid ActorUserId, string ActorRole, Guid? ActorVenueId, Guid VenueId, UpdateVenueRequest Request) : IRequest<VenueResponse>;
+public record UpdateVenueCommand(Guid ActorUserId, Guid VenueId, UpdateVenueRequest Request) : IRequest<VenueResponse>;
 
 public class UpdateVenueHandler : IRequestHandler<UpdateVenueCommand, VenueResponse>
 {
@@ -21,10 +21,10 @@ public class UpdateVenueHandler : IRequestHandler<UpdateVenueCommand, VenueRespo
 
     public async Task<VenueResponse> Handle(UpdateVenueCommand request, CancellationToken ct)
     {
-        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, request.ActorRole, request.ActorVenueId, request.VenueId, ct);
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, request.VenueId, ct);
 
         var venue = await _venueRepository.GetByIdWithManagerAsync(request.VenueId, ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy quán");
+            ?? throw new NotFoundException("Không tìm thấy quán");
 
         if (!string.IsNullOrWhiteSpace(request.Request.Name)) venue.Name = request.Request.Name;
         if (!string.IsNullOrWhiteSpace(request.Request.Address)) venue.Address = request.Request.Address;

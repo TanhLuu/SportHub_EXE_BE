@@ -21,13 +21,10 @@ public class UpdateTableHandler : IRequestHandler<UpdateTableCommand>
 
     public async Task Handle(UpdateTableCommand request, CancellationToken ct)
     {
-        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, UserRole.Manager.ToString(), request.VenueId, request.VenueId, ct);
-
         var table = await _tableRepo.GetByIdAsync(request.TableId, ct)
-            ?? throw new KeyNotFoundException($"Không tìm thấy bàn {request.TableId}");
+            ?? throw new NotFoundException($"Không tìm thấy bàn {request.TableId}");
 
-        if (table.VenueId != request.VenueId)
-            throw new UnauthorizedAccessException("Không thể cập nhật bàn của quán khác");
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, table.VenueId, ct);
 
         var req = request.Request;
 
@@ -52,7 +49,7 @@ public class UpdateTableHandler : IRequestHandler<UpdateTableCommand>
                 device = new IoTDevice
                 {
                     Id = Guid.NewGuid(),
-                    VenueId = request.VenueId,
+                    VenueId = table.VenueId,
                     TableId = table.Id,
                     IpAddress = req.DeviceIpAddress,
                     DeviceName = req.DeviceName,

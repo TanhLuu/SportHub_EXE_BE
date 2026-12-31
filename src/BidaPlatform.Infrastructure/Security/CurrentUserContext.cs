@@ -1,3 +1,4 @@
+using BidaPlatform.Domain.Enums;
 using System.Security.Claims;
 using BidaPlatform.Application.Interfaces;
 using Microsoft.AspNetCore.Http;
@@ -26,4 +27,7 @@ public class CurrentUserContext : ICurrentUserContext
         : null;
 
     public bool IsAuthenticated => User?.Identity?.IsAuthenticated == true;
+
+    public Guid? ResolveVenueId(Guid? requested)
+        => Role == nameof(UserRole.SuperAdmin) ? requested : VenueId ?? Guid.Empty;
 }

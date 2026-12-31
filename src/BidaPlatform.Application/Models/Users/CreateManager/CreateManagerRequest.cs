@@ -4,4 +4,5 @@ public class CreateManagerRequest
 {
     public string Email { get; set; } = null!;
     public string FullName { get; set; } = null!;
+    public Guid VenueId { get; set; }
 }

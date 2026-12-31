@@ -23,8 +23,8 @@ public class DashboardController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetSummary([FromQuery] Guid? venueId)
     {
-        var effectiveVenueId = _currentUser.Role == "SuperAdmin" ? venueId : _currentUser.VenueId;
-        var result = await _mediator.Send(new GetDashboardSummaryQuery(_currentUser.UserId, _currentUser.Role, effectiveVenueId));
+        var result = await _mediator.Send(new GetDashboardSummaryQuery(
+            _currentUser.UserId, _currentUser.ResolveVenueId(venueId)));
         return Ok(result);
     }
 }

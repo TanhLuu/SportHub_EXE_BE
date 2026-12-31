@@ -19,23 +19,20 @@ public class UpdateProfileHandler
         CancellationToken ct)
     {
         if (request.Role == UserRole.SuperAdmin.ToString())
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenException(
                 "SuperAdmin không được phép sửa thông tin cá nhân ở endpoint này");
 
         var user = await _userRepo
-            .GetByIdWithoutDecryptAsync(request.UserId, ct)
-            ?? throw new UnauthorizedAccessException("User không tồn tại");
+            .GetByIdAsync(request.UserId, ct)
+            ?? throw new ForbiddenException("User không tồn tại");
 
         if (!user.IsActive)
-            throw new UnauthorizedAccessException("Tài khoản đã bị khóa");
+            throw new ForbiddenException("Tài khoản đã bị khóa");
 
         if (!string.IsNullOrWhiteSpace(request.Email))
         {
-            var exists = await _userRepo
-                .GetByEmailWithoutDecryptAsync(request.Email, ct);
-
-            if (exists != null && exists.Id != user.Id)
-                throw new InvalidOperationException("Email đã tồn tại");
+            if (await _userRepo.EmailExistsAsync(request.Email, user.Id, ct))
+                throw new ConflictException("Email đã tồn tại");
 
             user.Email = request.Email;
         }
@@ -47,7 +44,6 @@ public class UpdateProfileHandler
 
         user.UpdatedAt = DateTime.UtcNow;
 
-        _userRepo.Update(user);
         await _userRepo.SaveChangesAsync(ct);
     }
 }

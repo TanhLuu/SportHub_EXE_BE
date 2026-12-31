@@ -1,35 +1,16 @@
-# Base image for runtime
-FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS base
-WORKDIR /app
-EXPOSE 8080
-EXPOSE 8081
-
-# SDK image for building the application
 FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
-ARG BUILD_CONFIGURATION=Release
-WORKDIR /src
+WORKDIR /repo
+COPY src/BidaPlatform.Domain/*.csproj src/BidaPlatform.Domain/
+COPY src/BidaPlatform.Application/*.csproj src/BidaPlatform.Application/
+COPY src/BidaPlatform.Infrastructure/*.csproj src/BidaPlatform.Infrastructure/
+COPY src/BidaPlatform.Presentation/*.csproj src/BidaPlatform.Presentation/
+RUN dotnet restore src/BidaPlatform.Presentation/BidaPlatform.Presentation.csproj
+COPY src/ src/
+RUN dotnet publish src/BidaPlatform.Presentation/BidaPlatform.Presentation.csproj -c Release -o /app --no-restore
 
-# Copy project files and restore dependencies to cache layer
-COPY ["BidaPlatform_BE.sln", "./"]
-COPY ["src/BidaPlatform.Presentation/BidaPlatform.Presentation.csproj", "src/BidaPlatform.Presentation/"]
-COPY ["src/BidaPlatform.Application/BidaPlatform.Application.csproj", "src/BidaPlatform.Application/"]
-COPY ["src/BidaPlatform.Domain/BidaPlatform.Domain.csproj", "src/BidaPlatform.Domain/"]
-COPY ["src/BidaPlatform.Infrastructure/BidaPlatform.Infrastructure.csproj", "src/BidaPlatform.Infrastructure/"]
-
-RUN dotnet restore
-
-# Copy all source files and build
-COPY . .
-WORKDIR "/src/src/BidaPlatform.Presentation"
-RUN dotnet build -c $BUILD_CONFIGURATION -o /app/build
-
-# Publish the application
-FROM build AS publish
-ARG BUILD_CONFIGURATION=Release
-RUN dotnet publish -c $BUILD_CONFIGURATION -o /app/publish /p:UseAppHost=false
-
-# Final stage/image
-FROM base AS final
+FROM mcr.microsoft.com/dotnet/aspnet:8.0
 WORKDIR /app
-COPY --from=publish /app/publish .
+COPY --from=build /app .
+USER $APP_UID
+EXPOSE 8080
 ENTRYPOINT ["dotnet", "BidaPlatform.Presentation.dll"]

@@ -3,4 +3,4 @@ using BidaPlatform.Application.Models.Tables.UpdateTable;
 
 namespace BidaPlatform.Application.UseCases.Tables.UpdateTable;
 
-public record UpdateTableCommand(Guid ActorUserId, Guid VenueId, Guid TableId, UpdateTableRequest Request) : IRequest;
+public record UpdateTableCommand(Guid ActorUserId, Guid TableId, UpdateTableRequest Request) : IRequest;

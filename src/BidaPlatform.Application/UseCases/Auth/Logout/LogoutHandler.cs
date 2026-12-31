@@ -1,3 +1,4 @@
+﻿using BidaPlatform.Domain.Enums;
 using MediatR;
 using BidaPlatform.Domain.Interfaces;
 
@@ -17,7 +18,7 @@ public class LogoutHandler : IRequestHandler<LogoutCommand>
         CancellationToken cancellationToken)
     {
         var token = await _authTokenRepository
-            .GetRefreshTokenAsync(request.RefreshToken, cancellationToken);
+            .GetActiveTokenAsync(request.RefreshToken, AuthTokenType.Refresh, cancellationToken);
 
         if (token == null) return;
 

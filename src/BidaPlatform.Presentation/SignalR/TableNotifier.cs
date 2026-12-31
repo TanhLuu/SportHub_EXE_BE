@@ -15,7 +15,7 @@ public class TableNotifier : ITableNotifier
 
     public async Task NotifyTableStatusChangedAsync(Guid venueId, Guid tableId, string tableName, string status, CancellationToken ct = default)
     {
-        await _hubContext.Clients.Group($"venue:{venueId}").SendAsync("TableStatusChanged", new
+        await _hubContext.Clients.Group(VenueHub.VenueGroup(venueId)).SendAsync("TableStatusChanged", new
         {
             VenueId = venueId,
             TableId = tableId,

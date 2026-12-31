@@ -1,9 +1,9 @@
+using BidaPlatform.Application.Interfaces;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using BidaPlatform.Application.UseCases.AI.GetVenueInsights;
 using BidaPlatform.Application.UseCases.AI.GetAiAnalysisHistory;
-using System.Security.Claims;
 
 namespace BidaPlatform.Presentation.Controllers;
 
@@ -13,35 +13,25 @@ namespace BidaPlatform.Presentation.Controllers;
 public class AiController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ICurrentUserContext _currentUser;
 
-    public AiController(IMediator mediator)
+    public AiController(IMediator mediator, ICurrentUserContext currentUser)
     {
         _mediator = mediator;
+        _currentUser = currentUser;
     }
 
     [HttpGet("venues/{venueId:guid}/insights")]
     public async Task<IActionResult> GetVenueInsights(Guid venueId, [FromQuery] DateTime? fromDate, [FromQuery] DateTime? toDate)
     {
-        var actorUserId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var actorRole = User.FindFirstValue("role")!;
-        var actorVenueIdClaim = User.FindFirstValue("venueId");
-        Guid? actorVenueId = string.IsNullOrEmpty(actorVenueIdClaim) ? null : Guid.Parse(actorVenueIdClaim);
-        var result = await _mediator.Send(new GetVenueInsightsQuery(actorUserId, actorRole, actorVenueId, venueId, fromDate, toDate));
+        var result = await _mediator.Send(new GetVenueInsightsQuery(_currentUser.UserId, venueId, fromDate, toDate));
         return Ok(result);
     }
 
     [HttpGet("venues/{venueId:guid}/history")]
     public async Task<IActionResult> GetVenueAiHistory(Guid venueId, [FromQuery] DateTime? fromDate, [FromQuery] DateTime? toDate)
     {
-        var actorRole = User.FindFirstValue("role")!;
-        if (actorRole is not ("SuperAdmin" or "Manager"))
-            return Forbid();
-
-        var actorVenueIdClaim = User.FindFirstValue("venueId");
-        Guid? actorVenueId = string.IsNullOrEmpty(actorVenueIdClaim) ? null : Guid.Parse(actorVenueIdClaim);
-        var actorUserId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-
-        var result = await _mediator.Send(new GetAiAnalysisHistoryQuery(actorUserId, actorRole, actorVenueId, venueId, fromDate, toDate));
+        var result = await _mediator.Send(new GetAiAnalysisHistoryQuery(_currentUser.UserId, venueId, fromDate, toDate));
         return Ok(result);
     }
 }

@@ -1,21 +1,13 @@
 using System.Security.Cryptography;
-using System.Text;
 
 namespace BidaPlatform.Application.Common.Security;
 
 public static class PasswordGenerator
 {
+    // Without characters that look alike in an email (0/O, 1/l/I).
     private const string Chars =
         "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$";
 
-    public static string Generate(int length)
-    {
-        var bytes = RandomNumberGenerator.GetBytes(length);
-        var sb = new StringBuilder(length);
-
-        for (int i = 0; i < length; i++)
-            sb.Append(Chars[bytes[i] % Chars.Length]);
-
-        return sb.ToString();
-    }
+    public static string Generate(int length = 12)
+        => RandomNumberGenerator.GetString(Chars, length);
 }

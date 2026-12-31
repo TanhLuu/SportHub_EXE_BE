@@ -18,13 +18,10 @@ public class RestoreTableHandler : IRequestHandler<RestoreTableCommand>
 
     public async Task Handle(RestoreTableCommand request, CancellationToken ct)
     {
-        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, UserRole.Manager.ToString(), request.VenueId, request.VenueId, ct);
-
         var table = await _tableRepo.GetByIdAsync(request.TableId, ct)
-            ?? throw new KeyNotFoundException($"Không tìm thấy bàn {request.TableId}");
+            ?? throw new NotFoundException($"Không tìm thấy bàn {request.TableId}");
 
-        if (table.VenueId != request.VenueId)
-            throw new UnauthorizedAccessException("Không thể khôi phục bàn của quán khác");
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, table.VenueId, ct);
 
         table.IsActive = true;
         table.UpdatedAt = DateTime.UtcNow;

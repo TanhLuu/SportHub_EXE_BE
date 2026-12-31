@@ -18,7 +18,7 @@ public class GetCurrentSubscriptionHandler : IRequestHandler<GetCurrentSubscript
     public async Task<SubscriptionResponse> Handle(GetCurrentSubscriptionQuery request, CancellationToken ct)
     {
         var subscription = await _subscriptionRepository.GetCurrentByVenueIdAsync(request.VenueId, ct)
-            ?? throw new KeyNotFoundException("Quán chưa có gói dịch vụ");
+            ?? throw new NotFoundException("Quán chưa có gói dịch vụ");
 
         return new SubscriptionResponse
         {

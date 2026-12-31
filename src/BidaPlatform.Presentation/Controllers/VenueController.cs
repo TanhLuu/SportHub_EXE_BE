@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.RateLimiting;
 using BidaPlatform.Application.Models.Venues.RegisterVenue;
 using BidaPlatform.Application.UseCases.Venues.GetAllVenues;
 using BidaPlatform.Application.UseCases.Venues.GetVenueDetail;
@@ -27,6 +28,7 @@ public class VenueController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("register")]
     public async Task<IActionResult> Register([FromBody] RegisterVenueRequest request)
     {
@@ -46,7 +48,7 @@ public class VenueController : ControllerBase
     [HttpGet("{venueId:guid}")]
     public async Task<IActionResult> GetDetail(Guid venueId)
     {
-        var targetVenueId = _currentUser.Role == "Manager" ? _currentUser.VenueId ?? venueId : venueId;
+        var targetVenueId = _currentUser.ResolveVenueId(venueId)!.Value;
         var result = await _mediator.Send(new GetVenueDetailQuery(targetVenueId));
         return Ok(result);
     }
@@ -79,8 +81,8 @@ public class VenueController : ControllerBase
     [HttpPut("{venueId:guid}")]
     public async Task<IActionResult> Update(Guid venueId, [FromBody] BidaPlatform.Application.Models.Venues.UpdateVenue.UpdateVenueRequest request)
     {
-        var targetVenueId = _currentUser.Role == "Manager" ? _currentUser.VenueId ?? venueId : venueId;
-        var result = await _mediator.Send(new UpdateVenueCommand(_currentUser.UserId, _currentUser.Role, _currentUser.VenueId, targetVenueId, request));
+        var targetVenueId = _currentUser.ResolveVenueId(venueId)!.Value;
+        var result = await _mediator.Send(new UpdateVenueCommand(_currentUser.UserId, targetVenueId, request));
         return Ok(result);
     }
 }

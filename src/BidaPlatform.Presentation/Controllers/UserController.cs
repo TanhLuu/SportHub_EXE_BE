@@ -32,23 +32,16 @@ public class UserController : ControllerBase
     [HttpPost("create-manager-with-venue")]
     public async Task<IActionResult> CreateManagerWithVenue([FromBody] CreateManagerWithVenueRequest request)
     {
-        try
-        {
-            await _mediator.Send(
-                new CreateManagerWithVenueCommand(
-                    request.Email,
-                    request.FullName,
-                    request.VenueName,
-                    request.Address,
-                    request.Phone,
-                    request.OwnerName));
+        await _mediator.Send(
+            new CreateManagerWithVenueCommand(
+                request.Email,
+                request.FullName,
+                request.VenueName,
+                request.Address,
+                request.Phone,
+                request.OwnerName));
 
-            return StatusCode(StatusCodes.Status201Created);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return StatusCode(StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -59,19 +52,13 @@ public class UserController : ControllerBase
     [HttpPost("create-manager")]
     public async Task<IActionResult> CreateManager([FromBody] CreateManagerRequest request)
     {
-        try
-        {
-            await _mediator.Send(
-                new CreateManagerCommand(
-                    request.Email,
-                    request.FullName));
+        await _mediator.Send(
+            new CreateManagerCommand(
+                request.Email,
+                request.FullName,
+                request.VenueId));
 
-            return StatusCode(StatusCodes.Status201Created);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        return StatusCode(StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -83,28 +70,16 @@ public class UserController : ControllerBase
     public async Task<IActionResult> CreateStaff(
         [FromBody] CreateUserRequest request)
     {
-        try
-        {
-            var creatorId = Guid.Parse(
-                User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
+        var creatorId = Guid.Parse(
+            User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
 
-            await _mediator.Send(
-                new CreateUserCommand(
-                    creatorId,
-                    request.Email,
-                    request.FullName,
-                    request.VenueId));
+        await _mediator.Send(
+            new CreateUserCommand(
+                creatorId,
+                request.Email,
+                request.FullName));
 
-            return StatusCode(StatusCodes.Status201Created);
-        }
-        catch (InvalidOperationException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
-        catch (UnauthorizedAccessException ex)
-        {
-            return Forbid(ex.Message);
-        }
+        return StatusCode(StatusCodes.Status201Created);
     }
 
     /// <summary>
@@ -165,14 +140,8 @@ public class UserController : ControllerBase
     {
         var requesterId = Guid.Parse(
             User.FindFirst(ClaimTypes.NameIdentifier)!.Value);
-        var role = User.FindFirst("role")!.Value;
 
-        await _mediator.Send(
-            new ToggleUserActiveCommand(
-                requesterId,
-                userId,
-                isActive,
-                role));
+        await _mediator.Send(new ToggleUserActiveCommand(requesterId, userId, isActive));
 
         return NoContent();
     }

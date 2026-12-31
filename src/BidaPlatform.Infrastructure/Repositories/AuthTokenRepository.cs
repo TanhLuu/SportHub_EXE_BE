@@ -1,4 +1,7 @@
+﻿using System.Security.Cryptography;
+using System.Text;
 using BidaPlatform.Domain.Entities;
+using BidaPlatform.Domain.Enums;
 using BidaPlatform.Domain.Interfaces;
 using BidaPlatform.Infrastructure.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -10,40 +13,36 @@ public class AuthTokenRepository : IAuthTokenRepository
     private readonly AppDbContext _db;
     public AuthTokenRepository(AppDbContext db) => _db = db;
 
-    public Task<AuthToken?> GetByTokenAsync(string token)
-        => _db.AuthTokens.FirstOrDefaultAsync(x => x.AccessToken == token);
-
-    public async Task<AuthToken?> GetRefreshTokenAsync(
-    string token,
-    CancellationToken ct = default)
+    public async Task<AuthToken?> GetActiveTokenAsync(
+        string token,
+        AuthTokenType type,
+        CancellationToken ct = default)
     {
+        var hash = Hash(token);
+
         return await _db.AuthTokens
             .Include(t => t.User)
             .ThenInclude(u => u.AuthTokens)
             .FirstOrDefaultAsync(t =>
-                t.RefreshToken == token &&
+                t.RefreshToken == hash &&
+                t.Type == type &&
                 !t.IsRevoked,
                 ct);
     }
 
 
-    public Task<AuthToken?> GetAccessTokenByUserIdAsync(Guid userId, CancellationToken ct = default)
-        => _db.AuthTokens.FirstOrDefaultAsync(x => x.UserId == userId && !x.IsRevoked, ct);
-
     public async Task SaveTokenAsync(AuthToken token, CancellationToken ct = default)
-        => await _db.AuthTokens.AddAsync(token, ct);
-
-    public async Task SaveResetTokenAsync(AuthToken token, CancellationToken ct = default)
-        => await _db.AuthTokens.AddAsync(token, ct);
-
-    public async Task DeleteAsync(string refreshToken)
     {
-        var token = await _db.AuthTokens.FirstOrDefaultAsync(x => x.RefreshToken == refreshToken);
-        if (token != null) _db.AuthTokens.Remove(token);
+        token.RefreshToken = Hash(token.RefreshToken);
+
+        if (token.AccessToken.Length > 0)
+            token.AccessToken = Hash(token.AccessToken);
+
+        await _db.AuthTokens.AddAsync(token, ct);
     }
 
-    public async Task RemoveTokenAsync(AuthToken token, CancellationToken ct = default)
-        => _db.AuthTokens.Remove(token);
+    private static string Hash(string token)
+        => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     public async Task UpdateAsync(AuthToken token, CancellationToken ct = default)
     {

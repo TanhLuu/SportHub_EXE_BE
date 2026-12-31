@@ -21,7 +21,7 @@ public class CreateTableHandler : IRequestHandler<CreateTableCommand>
 
     public async Task Handle(CreateTableCommand request, CancellationToken ct)
     {
-        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, UserRole.Manager.ToString(), request.VenueId, request.VenueId, ct);
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, request.VenueId, ct);
 
         var type = Enum.Parse<BilliardTableType>(request.Type, ignoreCase: true);
 

@@ -8,30 +8,19 @@ namespace BidaPlatform.Application.UseCases.Tables.ViewTables;
 public class ReadAllTablesHandler : IRequestHandler<ReadAllTablesQuery, IEnumerable<TableResponse>>
 {
     private readonly IBilliardTableRepository _tableRepo;
-    private readonly IUserRepository _userRepo;
     private readonly IVenueAccessChecker _venueAccessChecker;
 
     public ReadAllTablesHandler(
         IBilliardTableRepository tableRepo,
-        IUserRepository userRepo,
         IVenueAccessChecker venueAccessChecker)
     {
         _tableRepo = tableRepo;
-        _userRepo = userRepo;
         _venueAccessChecker = venueAccessChecker;
     }
 
     public async Task<IEnumerable<TableResponse>> Handle(ReadAllTablesQuery request, CancellationToken ct)
     {
-        var actor = await _userRepo.GetByIdAsync(request.ActorUserId, ct)
-            ?? throw new UnauthorizedAccessException("Không tìm thấy người dùng");
-
-        await _venueAccessChecker.EnsureCanAccessVenueAsync(
-            request.ActorUserId,
-            actor.Role,
-            actor.VenueId,
-            request.VenueId,
-            ct);
+        await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, request.VenueId, ct);
 
         var tables = request.ActiveOnly
             ? await _tableRepo.GetActiveByVenueAsync(request.VenueId, ct)

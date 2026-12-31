@@ -1,3 +1,4 @@
+using BidaPlatform.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using BidaPlatform.Domain.Entities;
@@ -18,7 +19,12 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.HasKey(x => x.Id);
 
+        // Encrypted at rest. Email always gives the same ciphertext so that it can be
+        // searched and stay unique; the full name does not.
         builder.Property(x => x.Email)
+               .HasConversion(
+                   value => EncryptionHelper.EncryptDeterministic(value),
+                   value => EncryptionHelper.DecryptDeterministic(value))
                .IsRequired()
                .HasMaxLength(255);
 
@@ -29,6 +35,9 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
                .HasMaxLength(255);
 
         builder.Property(x => x.FullName)
+               .HasConversion(
+                   value => EncryptionHelper.Encrypt(value),
+                   value => EncryptionHelper.Decrypt(value))
                .IsRequired()
                .HasMaxLength(255);
 

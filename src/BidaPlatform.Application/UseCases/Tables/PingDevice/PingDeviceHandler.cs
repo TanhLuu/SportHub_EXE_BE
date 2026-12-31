@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Interfaces;
 using MediatR;
 using BidaPlatform.Domain.Interfaces;
 
@@ -7,17 +8,21 @@ public class PingDeviceHandler : IRequestHandler<PingDeviceCommand, PingDeviceRe
 {
     private readonly IIoTDeviceRepository _deviceRepo;
     private readonly IIoTControlService   _iotService;
+    private readonly IVenueAccessChecker _venueAccessChecker;
 
-    public PingDeviceHandler(IIoTDeviceRepository deviceRepo, IIoTControlService iotService)
+    public PingDeviceHandler(IIoTDeviceRepository deviceRepo, IIoTControlService iotService, IVenueAccessChecker venueAccessChecker)
     {
         _deviceRepo = deviceRepo;
         _iotService  = iotService;
+        _venueAccessChecker = venueAccessChecker;
     }
 
     public async Task<PingDeviceResult> Handle(PingDeviceCommand request, CancellationToken ct)
     {
         var device = await _deviceRepo.GetByTableIdAsync(request.TableId, ct)
-            ?? throw new KeyNotFoundException($"Bàn {request.TableId} chưa có thiết bị IoT.");
+            ?? throw new NotFoundException($"Bàn {request.TableId} chưa có thiết bị IoT.");
+
+        await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, device.VenueId, ct);
 
         var isOnline = await _iotService.PingAsync(device.IpAddress, ct);
 

@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore.Storage;
+﻿using Microsoft.EntityFrameworkCore.Storage;
 using BidaPlatform.Domain.Interfaces;
 
 namespace BidaPlatform.Infrastructure.Identity;
@@ -20,13 +20,28 @@ public class UnitOfWork : IUnitOfWork
 
     public async Task CommitAsync(CancellationToken ct = default)
     {
-        if (_transaction != null)
-            await _transaction.CommitAsync(ct);
+        if (_transaction is null)
+            return;
+
+        await _dbContext.SaveChangesAsync(ct);
+        await _transaction.CommitAsync(ct);
+        await DisposeTransactionAsync();
     }
 
     public async Task RollbackAsync(CancellationToken ct = default)
     {
-        if (_transaction != null)
-            await _transaction.RollbackAsync(ct);
+        if (_transaction is null)
+            return;
+
+        // The request may already be cancelled; the rollback still has to run.
+        await _transaction.RollbackAsync(CancellationToken.None);
+        await DisposeTransactionAsync();
+        _dbContext.ChangeTracker.Clear();
+    }
+
+    private async Task DisposeTransactionAsync()
+    {
+        await _transaction!.DisposeAsync();
+        _transaction = null;
     }
 }

@@ -1,4 +1,6 @@
+using BidaPlatform.Application.Common.Errors;
 using BidaPlatform.Application.Interfaces;
+using BidaPlatform.Domain.Entities;
 using BidaPlatform.Domain.Enums;
 using BidaPlatform.Domain.Interfaces;
 
@@ -15,44 +17,55 @@ public class VenueAccessChecker : IVenueAccessChecker
         _venueRepository = venueRepository;
     }
 
-    public async Task EnsureCanAccessVenueAsync(Guid actorUserId, string actorRole, Guid? actorVenueId, Guid targetVenueId, CancellationToken ct = default)
+    public async Task EnsureCanAccessVenueAsync(Guid actorUserId, Guid venueId, CancellationToken ct = default)
     {
-        if (actorRole == UserRole.SuperAdmin.ToString())
-            return;
-
-        if (actorRole is not (nameof(UserRole.Manager) or nameof(UserRole.Staff)))
-            throw new UnauthorizedAccessException("Role không được phép truy cập quán này");
-
-        var user = await _userRepository.GetByIdWithoutDecryptAsync(actorUserId, ct)
-            ?? throw new UnauthorizedAccessException("Không tìm thấy người dùng");
-
-        if (!user.IsActive)
-            throw new UnauthorizedAccessException("Tài khoản đã bị khóa");
-
-        if (actorVenueId != targetVenueId)
-            throw new UnauthorizedAccessException("Bạn không thể truy cập dữ liệu của quán khác");
-
-        await EnsureVenueApprovedAsync(targetVenueId, ct);
+        var actor = await GetActiveUserAsync(actorUserId, ct);
+        await EnsureBelongsToVenueAsync(actor, venueId, ct);
     }
 
-    public async Task EnsureCanManageVenueAsync(Guid actorUserId, string actorRole, Guid? actorVenueId, Guid targetVenueId, CancellationToken ct = default)
+    public async Task EnsureCanManageVenueAsync(Guid actorUserId, Guid venueId, CancellationToken ct = default)
     {
-        if (actorRole == UserRole.SuperAdmin.ToString())
-            return;
+        var actor = await GetActiveUserAsync(actorUserId, ct);
 
-        if (actorRole != UserRole.Manager.ToString())
-            throw new UnauthorizedAccessException("Chỉ Manager hoặc SuperAdmin mới được quản lý quán");
+        if (actor.Role is not (nameof(UserRole.SuperAdmin) or nameof(UserRole.Manager)))
+            throw new ForbiddenException("Chỉ Manager hoặc SuperAdmin mới được quản lý quán");
 
-        await EnsureCanAccessVenueAsync(actorUserId, actorRole, actorVenueId, targetVenueId, ct);
+        await EnsureBelongsToVenueAsync(actor, venueId, ct);
     }
 
-    public async Task EnsureVenueApprovedAsync(Guid venueId, CancellationToken ct = default)
+    public async Task EnsureSuperAdminAsync(Guid actorUserId, CancellationToken ct = default)
     {
-        var venue = await _venueRepository.GetByIdAsync(venueId, ct);
-        if (venue == null)
-            throw new KeyNotFoundException("Không tìm thấy quán");
+        var actor = await GetActiveUserAsync(actorUserId, ct);
+
+        if (actor.Role != nameof(UserRole.SuperAdmin))
+            throw new ForbiddenException("Chỉ SuperAdmin mới được xem dữ liệu toàn hệ thống");
+    }
+
+    private async Task<User> GetActiveUserAsync(Guid userId, CancellationToken ct)
+    {
+        var user = await _userRepository.GetByIdAsync(userId, ct);
+
+        if (user is null || !user.IsActive)
+            throw new ForbiddenException("Tài khoản không tồn tại hoặc đã bị khóa");
+
+        return user;
+    }
+
+    private async Task EnsureBelongsToVenueAsync(User actor, Guid venueId, CancellationToken ct)
+    {
+        if (actor.Role == nameof(UserRole.SuperAdmin))
+            return;
+
+        if (actor.VenueId != venueId)
+            throw new ForbiddenException("Bạn không thể truy cập dữ liệu của quán khác");
+
+        var venue = await _venueRepository.GetByIdAsync(venueId, ct)
+            ?? throw new NotFoundException("Không tìm thấy quán");
 
         if (venue.Status != VenueStatus.Approved)
-            throw new UnauthorizedAccessException("Quán chưa được phê duyệt. Vui lòng chờ Admin duyệt.");
+            throw new ForbiddenException("Quán chưa được phê duyệt. Vui lòng chờ Admin duyệt.");
+
+        if (!venue.IsActive)
+            throw new ForbiddenException("Quán đang tạm ngưng hoạt động");
     }
 }

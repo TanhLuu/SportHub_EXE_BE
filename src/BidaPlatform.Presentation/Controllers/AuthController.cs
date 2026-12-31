@@ -1,4 +1,4 @@
-using BidaPlatform.Application.Models.Auth.Login;
+﻿using BidaPlatform.Application.Models.Auth.Login;
 using BidaPlatform.Application.Models.Auth.Password;
 using BidaPlatform.Application.Models.Auth.RefreshToken;
 using BidaPlatform.Application.UseCases.Auth.ChangePassword;
@@ -10,6 +10,7 @@ using BidaPlatform.Application.UseCases.Auth.ResetPassword;
 using MediatR;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace BidaPlatform.Presentation.Controllers;
 
@@ -32,6 +33,7 @@ public class AuthController : ControllerBase
     /// Login with email & password
     /// </summary>
     /// <returns>Access token (5p) & Refresh token (7 days)</returns>
+    [EnableRateLimiting("auth")]
     [HttpPost("login")]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
@@ -100,6 +102,7 @@ public class AuthController : ControllerBase
     }
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(
     [FromBody] ForgotPasswordRequest request)
@@ -115,6 +118,7 @@ public class AuthController : ControllerBase
 
 
     [AllowAnonymous]
+    [EnableRateLimiting("auth")]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(
     [FromBody] ResetPasswordRequest request)
@@ -133,6 +137,7 @@ public class AuthController : ControllerBase
 
 
     [Authorize]
+    [EnableRateLimiting("auth")]
     [HttpPost("change-password")]
     public async Task<IActionResult> ChangePassword(
     [FromBody] ChangePasswordRequest request)

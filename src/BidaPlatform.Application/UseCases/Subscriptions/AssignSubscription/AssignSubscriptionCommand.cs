@@ -23,7 +23,7 @@ public class AssignSubscriptionHandler : IRequestHandler<AssignSubscriptionComma
     public async Task<SubscriptionResponse> Handle(AssignSubscriptionCommand request, CancellationToken ct)
     {
         var venue = await _venueRepository.GetByIdAsync(request.VenueId, ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy quán");
+            ?? throw new NotFoundException("Không tìm thấy quán");
 
         // Deactivate all existing active subscriptions for this venue
         var existingActive = await _subscriptionRepository.GetActiveByVenueIdAsync(request.VenueId, ct);

@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Common.Time;
 using BidaPlatform.Application.Interfaces;
 using BidaPlatform.Application.Models.Revenue;
 using BidaPlatform.Domain.Enums;
@@ -9,7 +10,7 @@ namespace BidaPlatform.Infrastructure.Services;
 public class RevenueService : IRevenueService
 {
     private readonly AppDbContext _db;
-    private static readonly TimeSpan VnOffset = TimeSpan.FromHours(7);
+    private static readonly TimeSpan VnOffset = VietnamTime.Offset;
 
     public RevenueService(AppDbContext db) => _db = db;
 

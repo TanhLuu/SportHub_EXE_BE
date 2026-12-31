@@ -17,10 +17,10 @@ public class ApproveVenueHandler : IRequestHandler<ApproveVenueCommand, VenueRes
     public async Task<VenueResponse> Handle(ApproveVenueCommand request, CancellationToken ct)
     {
         var venue = await _venueRepository.GetByIdWithManagerAsync(request.VenueId, ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy quán");
+            ?? throw new NotFoundException("Không tìm thấy quán");
 
         if (venue.Status != VenueStatus.Pending)
-            throw new InvalidOperationException("Chỉ có thể phê duyệt quán đang chờ duyệt");
+            throw new ConflictException("Chỉ có thể phê duyệt quán đang chờ duyệt");
 
         venue.Status = VenueStatus.Approved;
         venue.IsActive = true;

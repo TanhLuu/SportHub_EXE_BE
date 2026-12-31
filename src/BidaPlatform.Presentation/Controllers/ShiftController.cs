@@ -30,7 +30,7 @@ public class ShiftController : ControllerBase
     [Authorize(Roles = "SuperAdmin,Manager")]
     public async Task<IActionResult> Create([FromBody] CreateShiftRequest request)
     {
-        var result = await _mediator.Send(new CreateShiftCommand(_currentUser.UserId, _currentUser.Role, request));
+        var result = await _mediator.Send(new CreateShiftCommand(_currentUser.UserId, request));
         return StatusCode(StatusCodes.Status201Created, result);
     }
 
@@ -38,23 +38,22 @@ public class ShiftController : ControllerBase
     [Authorize(Roles = "SuperAdmin,Manager")]
     public async Task<IActionResult> GetVenueShifts(Guid venueId)
     {
-        var targetVenueId = _currentUser.Role == "SuperAdmin" ? venueId : _currentUser.VenueId ?? venueId;
-        var result = await _mediator.Send(new GetVenueShiftsQuery(_currentUser.UserId, _currentUser.Role, targetVenueId));
+        var result = await _mediator.Send(new GetVenueShiftsQuery(_currentUser.UserId, venueId));
         return Ok(result);
     }
 
-    [HttpGet("my-shifts/{userId:guid}")]
+    [HttpGet("my-shifts")]
     [Authorize(Roles = "Staff")]
-    public async Task<IActionResult> GetMyShifts(Guid userId)
+    public async Task<IActionResult> GetMyShifts()
     {
-        var result = await _mediator.Send(new GetMyShiftsQuery(userId));
+        var result = await _mediator.Send(new GetMyShiftsQuery(_currentUser.UserId));
         return Ok(result);
     }
 
     [HttpGet("{shiftId:guid}")]
     public async Task<IActionResult> GetById(Guid shiftId)
     {
-        var result = await _mediator.Send(new GetShiftByIdQuery(shiftId));
+        var result = await _mediator.Send(new GetShiftByIdQuery(_currentUser.UserId, shiftId));
         return Ok(result);
     }
 
@@ -62,7 +61,7 @@ public class ShiftController : ControllerBase
     [Authorize(Roles = "SuperAdmin,Manager")]
     public async Task<IActionResult> Delete(Guid shiftId)
     {
-        var result = await _mediator.Send(new DeleteShiftCommand(_currentUser.UserId, _currentUser.Role, shiftId));
+        var result = await _mediator.Send(new DeleteShiftCommand(_currentUser.UserId, shiftId));
         return Ok(result);
     }
 
@@ -70,7 +69,7 @@ public class ShiftController : ControllerBase
     [Authorize(Roles = "Staff")]
     public async Task<IActionResult> CheckIn(Guid shiftId)
     {
-        var result = await _mediator.Send(new CheckInShiftCommand(_currentUser.UserId, _currentUser.Role, shiftId));
+        var result = await _mediator.Send(new CheckInShiftCommand(_currentUser.UserId, shiftId));
         return Ok(result);
     }
 }

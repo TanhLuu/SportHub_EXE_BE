@@ -18,15 +18,15 @@ public class WorkShiftRepository : IWorkShiftRepository
         => await _db.WorkShifts.AddAsync(shift, ct);
 
     public Task<WorkShift?> GetByIdAsync(Guid id, CancellationToken ct = default)
-        => _db.WorkShifts.FirstOrDefaultAsync(x => x.Id == id, ct);
+        => _db.WorkShifts.Include(x => x.StaffUser).FirstOrDefaultAsync(x => x.Id == id, ct);
 
     public Task<List<WorkShift>> GetByVenueIdAsync(Guid venueId, CancellationToken ct = default)
-        => _db.WorkShifts.Where(x => x.VenueId == venueId)
+        => _db.WorkShifts.AsNoTracking().Include(x => x.StaffUser).Where(x => x.VenueId == venueId)
             .OrderByDescending(x => x.ShiftDate)
             .ToListAsync(ct);
 
     public Task<List<WorkShift>> GetByStaffUserIdAsync(Guid staffUserId, CancellationToken ct = default)
-        => _db.WorkShifts.Where(x => x.StaffUserId == staffUserId)
+        => _db.WorkShifts.AsNoTracking().Include(x => x.StaffUser).Where(x => x.StaffUserId == staffUserId)
             .OrderByDescending(x => x.ShiftDate)
             .ToListAsync(ct);
 

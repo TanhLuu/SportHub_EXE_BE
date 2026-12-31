@@ -18,7 +18,7 @@ public class ToggleVenueActiveHandler : IRequestHandler<ToggleVenueActiveCommand
     public async Task<VenueResponse> Handle(ToggleVenueActiveCommand request, CancellationToken ct)
     {
         var venue = await _venueRepository.GetByIdWithManagerAsync(request.VenueId, ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy quán");
+            ?? throw new NotFoundException("Không tìm thấy quán");
 
         venue.IsActive = request.IsActive;
         venue.UpdatedAt = DateTime.UtcNow;
@@ -32,6 +32,7 @@ public class ToggleVenueActiveHandler : IRequestHandler<ToggleVenueActiveCommand
             Address = venue.Address,
             Phone = venue.Phone,
             OwnerName = venue.OwnerName,
+            Status = venue.Status.ToString(),
             IsActive = venue.IsActive,
             PrimaryManagerId = venue.PrimaryManagerId,
             PrimaryManagerName = venue.PrimaryManager?.FullName,

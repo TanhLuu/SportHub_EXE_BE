@@ -23,7 +23,7 @@ public class AppDbContextFactory : IDesignTimeDbContextFactory<AppDbContext>
 
         if (string.IsNullOrWhiteSpace(rawConnection) || rawConnection == "__DB_CONNECTION__")
         {
-            rawConnection = "Host=localhost;Port=5432;Database=HubSport;Username=postgres;Password=postgres";
+            rawConnection = "Host=localhost;Port=5432;Database=HubSport;Username=postgres;";
         }
 
         var builder = new NpgsqlConnectionStringBuilder(rawConnection)

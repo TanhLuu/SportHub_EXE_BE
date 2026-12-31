@@ -1,4 +1,5 @@
-using BidaPlatform.Domain.Entities;
+﻿using BidaPlatform.Domain.Entities;
+using BidaPlatform.Domain.Enums;
 
 namespace BidaPlatform.Domain.Interfaces;
 
@@ -8,39 +9,14 @@ namespace BidaPlatform.Domain.Interfaces;
 public interface IAuthTokenRepository
 {
     /// <summary>
-    /// Gets token by access token string.
+    /// Finds an unrevoked token of the given type. Only a hash of the token is stored.
     /// </summary>
-    Task<AuthToken?> GetByTokenAsync(string token);
+    Task<AuthToken?> GetActiveTokenAsync(string token, AuthTokenType type, CancellationToken ct = default);
 
     /// <summary>
-    /// Gets refresh token by token string.
-    /// </summary>
-    Task<AuthToken?> GetRefreshTokenAsync(string token, CancellationToken ct = default);
-
-    /// <summary>
-    /// Gets active access token by user id.
-    /// </summary>
-    Task<AuthToken?> GetAccessTokenByUserIdAsync(Guid userId, CancellationToken ct = default);
-
-    /// <summary>
-    /// Saves a new access / refresh token.
+    /// Stores a new token. The raw values are replaced by their SHA-256 hash.
     /// </summary>
     Task SaveTokenAsync(AuthToken token, CancellationToken ct = default);
-
-    /// <summary>
-    /// Saves reset-password token (reuse AuthToken entity).
-    /// </summary>
-    Task SaveResetTokenAsync(AuthToken token, CancellationToken ct = default);
-
-    /// <summary>
-    /// Deletes token by refresh token string.
-    /// </summary>
-    Task DeleteAsync(string refreshToken);
-
-    /// <summary>
-    /// Removes token entity.
-    /// </summary>
-    Task RemoveTokenAsync(AuthToken token, CancellationToken ct = default);
 
     /// <summary>
     /// Updates token entity and saves immediately.

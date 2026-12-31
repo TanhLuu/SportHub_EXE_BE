@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Common.Errors;
 using BidaPlatform.Application.Interfaces;
 using BidaPlatform.Domain.Enums;
 using BidaPlatform.Infrastructure.Identity;
@@ -18,7 +19,7 @@ public class SubscriptionAccessService : ISubscriptionAccessService
     {
         var hasPremium = await HasActivePlanAsync(venueId, SubscriptionPlan.Premium, ct);
         if (!hasPremium)
-            throw new UnauthorizedAccessException("Tính năng này chỉ khả dụng với gói Premium còn hiệu lực");
+            throw new ForbiddenException("Tính năng này chỉ khả dụng với gói Premium còn hiệu lực");
     }
 
     public Task<bool> HasActivePlanAsync(Guid venueId, SubscriptionPlan plan, CancellationToken ct = default)

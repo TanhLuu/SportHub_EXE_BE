@@ -20,7 +20,7 @@ public class GetVenueDetailHandler : IRequestHandler<GetVenueDetailQuery, VenueD
     public async Task<VenueDetailResponse> Handle(GetVenueDetailQuery request, CancellationToken ct)
     {
         var venue = await _venueRepository.GetByIdWithManagerAsync(request.VenueId, ct)
-            ?? throw new KeyNotFoundException("Không tìm thấy quán");
+            ?? throw new NotFoundException("Không tìm thấy quán");
 
         var subscription = await _subscriptionRepository.GetCurrentByVenueIdAsync(request.VenueId, ct);
 

@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Interfaces;
 using System.Security.Claims;
 using BidaPlatform.Application.Models.Tables.CreateTable;
 using BidaPlatform.Application.Models.Tables.UpdateTable;
@@ -25,14 +26,18 @@ namespace BidaPlatform.Presentation.Controllers;
 public class TablesController : ControllerBase
 {
     private readonly IMediator _mediator;
+    private readonly ICurrentUserContext _currentUser;
 
-    public TablesController(IMediator mediator) => _mediator = mediator;
+    public TablesController(IMediator mediator, ICurrentUserContext currentUser)
+    {
+        _mediator = mediator;
+        _currentUser = currentUser;
+    }
 
     [HttpGet]
     public async Task<IActionResult> GetAll([FromQuery] Guid venueId, [FromQuery] bool activeOnly = false)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var result = await _mediator.Send(new ReadAllTablesQuery(userId, venueId, activeOnly));
+        var result = await _mediator.Send(new ReadAllTablesQuery(_currentUser.UserId, venueId, activeOnly));
         return Ok(result);
     }
 
@@ -40,9 +45,8 @@ public class TablesController : ControllerBase
     [Authorize(Roles = "SuperAdmin,Manager")]
     public async Task<IActionResult> Create([FromQuery] Guid venueId, [FromBody] CreateTableRequest request)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
         await _mediator.Send(new CreateTableCommand(
-            userId,
+            _currentUser.UserId,
             venueId,
             request.Name,
             request.Type,
@@ -54,44 +58,39 @@ public class TablesController : ControllerBase
 
     [HttpPut("{id:guid}")]
     [Authorize(Roles = "SuperAdmin,Manager")]
-    public async Task<IActionResult> Update(Guid id, [FromQuery] Guid venueId, [FromBody] UpdateTableRequest request)
+    public async Task<IActionResult> Update(Guid id, [FromBody] UpdateTableRequest request)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        await _mediator.Send(new UpdateTableCommand(userId, venueId, id, request));
+        await _mediator.Send(new UpdateTableCommand(_currentUser.UserId, id, request));
         return NoContent();
     }
 
     [HttpDelete("{id:guid}")]
     [Authorize(Roles = "SuperAdmin,Manager")]
-    public async Task<IActionResult> Delete(Guid id, [FromQuery] Guid venueId)
+    public async Task<IActionResult> Delete(Guid id)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        await _mediator.Send(new DeleteTableCommand(userId, venueId, id));
+        await _mediator.Send(new DeleteTableCommand(_currentUser.UserId, id));
         return NoContent();
     }
 
     [HttpPatch("{id:guid}/restore")]
     [Authorize(Roles = "SuperAdmin,Manager")]
-    public async Task<IActionResult> Restore(Guid id, [FromQuery] Guid venueId)
+    public async Task<IActionResult> Restore(Guid id)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        await _mediator.Send(new RestoreTableCommand(userId, venueId, id));
+        await _mediator.Send(new RestoreTableCommand(_currentUser.UserId, id));
         return NoContent();
     }
 
     [HttpPost("{id:guid}/start")]
-    public async Task<IActionResult> StartSession(Guid id, [FromQuery] Guid venueId)
+    public async Task<IActionResult> StartSession(Guid id)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        await _mediator.Send(new StartSessionCommand(id, userId));
+        await _mediator.Send(new StartSessionCommand(_currentUser.UserId, id));
         return Ok(new { message = "Đã bật đèn và bắt đầu session." });
     }
 
     [HttpPost("{id:guid}/stop")]
-    public async Task<IActionResult> StopSession(Guid id, [FromQuery] Guid venueId, [FromBody] StopSessionBody? body = null)
+    public async Task<IActionResult> StopSession(Guid id, [FromBody] StopSessionBody? body = null)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var result = await _mediator.Send(new StopSessionCommand(userId, venueId, id, body?.Note, body?.PaymentMethod));
+        var result = await _mediator.Send(new StopSessionCommand(_currentUser.UserId, id, body?.Note, body?.PaymentMethod));
         return Ok(result);
     }
 
@@ -101,7 +100,7 @@ public class TablesController : ControllerBase
     public async Task<IActionResult> UpdateSessionPayment(Guid sessionId, [FromBody] UpdatePaymentBody? body)
     {
         if (body is null) return BadRequest("Request body is required.");
-        await _mediator.Send(new UpdateSessionPaymentCommand(sessionId, body.PaymentMethod, body.MarkAsPaid));
+        await _mediator.Send(new UpdateSessionPaymentCommand(_currentUser.UserId, sessionId, body.PaymentMethod, body.MarkAsPaid));
         return NoContent();
     }
 
@@ -110,30 +109,20 @@ public class TablesController : ControllerBase
     [HttpPost("{id:guid}/device/ping")]
     public async Task<IActionResult> PingDevice(Guid id)
     {
-        try
-        {
-            var result = await _mediator.Send(new PingDeviceCommand(id));
-            return Ok(result);
-        }
-        catch (KeyNotFoundException ex)
-        {
-            return NotFound(new { message = ex.Message });
-        }
+        return Ok(await _mediator.Send(new PingDeviceCommand(_currentUser.UserId, id)));
     }
 
     [HttpGet("sessions")]
     public async Task<IActionResult> GetAllSessions([FromQuery] Guid venueId)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var result = await _mediator.Send(new ReadAllSessionsQuery(userId, venueId));
+        var result = await _mediator.Send(new ReadAllSessionsQuery(_currentUser.UserId, venueId));
         return Ok(result);
     }
 
     [HttpGet("{id:guid}/sessions")]
-    public async Task<IActionResult> GetTableSessions(Guid id, [FromQuery] Guid venueId)
+    public async Task<IActionResult> GetTableSessions(Guid id)
     {
-        var userId = Guid.Parse(User.FindFirstValue(ClaimTypes.NameIdentifier)!);
-        var result = await _mediator.Send(new ReadTableSessionsQuery(userId, venueId, id));
+        var result = await _mediator.Send(new ReadTableSessionsQuery(_currentUser.UserId, id));
         return Ok(result);
     }
 }

@@ -4,7 +4,7 @@ using BidaPlatform.Application.Models.Dashboard;
 
 namespace BidaPlatform.Application.UseCases.Dashboard.GetDashboardSummary;
 
-public record GetDashboardSummaryQuery(Guid ActorUserId, string ActorRole, Guid? VenueId) : IRequest<DashboardSummaryResponse>;
+public record GetDashboardSummaryQuery(Guid ActorUserId, Guid? VenueId) : IRequest<DashboardSummaryResponse>;
 
 public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQuery, DashboardSummaryResponse>
 {
@@ -19,13 +19,13 @@ public class GetDashboardSummaryHandler : IRequestHandler<GetDashboardSummaryQue
 
     public async Task<DashboardSummaryResponse> Handle(GetDashboardSummaryQuery request, CancellationToken ct)
     {
-        if (request.ActorRole == "SuperAdmin")
+        if (request.VenueId is null)
+        {
+            await _venueAccessChecker.EnsureSuperAdminAsync(request.ActorUserId, ct);
             return await _dashboardService.GetSystemDashboardAsync(ct);
+        }
 
-        if (!request.VenueId.HasValue)
-            throw new UnauthorizedAccessException("VenueId là bắt buộc cho dashboard theo quán");
-
-        await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, request.ActorRole, request.VenueId, request.VenueId.Value, ct);
+        await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, request.VenueId.Value, ct);
         return await _dashboardService.GetVenueDashboardAsync(request.VenueId.Value, ct);
     }
 }

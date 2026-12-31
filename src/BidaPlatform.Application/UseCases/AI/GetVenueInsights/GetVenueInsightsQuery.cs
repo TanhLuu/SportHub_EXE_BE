@@ -6,7 +6,7 @@ using BidaPlatform.Domain.Interfaces;
 
 namespace BidaPlatform.Application.UseCases.AI.GetVenueInsights;
 
-public record GetVenueInsightsQuery(Guid ActorUserId, string ActorRole, Guid? ActorVenueId, Guid VenueId, DateTime? FromDate, DateTime? ToDate) : IRequest<AiInsightResponse>;
+public record GetVenueInsightsQuery(Guid ActorUserId, Guid VenueId, DateTime? FromDate, DateTime? ToDate) : IRequest<AiInsightResponse>;
 
 public class GetVenueInsightsHandler : IRequestHandler<GetVenueInsightsQuery, AiInsightResponse>
 {
@@ -29,10 +29,7 @@ public class GetVenueInsightsHandler : IRequestHandler<GetVenueInsightsQuery, Ai
 
     public async Task<AiInsightResponse> Handle(GetVenueInsightsQuery request, CancellationToken ct)
     {
-        if (request.ActorRole is not ("SuperAdmin" or "Manager"))
-            throw new UnauthorizedAccessException("Chỉ SuperAdmin hoặc Manager mới được xem AI insights");
-
-        await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, request.ActorRole, request.ActorVenueId, request.VenueId, ct);
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, request.VenueId, ct);
 
         await _subscriptionAccess.EnsurePremiumVenueAsync(request.VenueId, ct);
 

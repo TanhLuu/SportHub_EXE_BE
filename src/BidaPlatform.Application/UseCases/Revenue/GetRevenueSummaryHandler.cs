@@ -9,16 +9,13 @@ public class GetRevenueSummaryHandler
     : IRequestHandler<GetRevenueSummaryQuery, RevenueSummaryResponse>
 {
     private readonly IRevenueService _revenueService;
-    private readonly IUserRepository _userRepo;
     private readonly IVenueAccessChecker _venueAccessChecker;
 
     public GetRevenueSummaryHandler(
         IRevenueService revenueService,
-        IUserRepository userRepo,
         IVenueAccessChecker venueAccessChecker)
     {
         _revenueService = revenueService;
-        _userRepo = userRepo;
         _venueAccessChecker = venueAccessChecker;
     }
 
@@ -29,17 +26,10 @@ public class GetRevenueSummaryHandler
         var anchor = request.AnchorDate
             ?? DateTime.UtcNow.AddHours(7);
 
-        if (request.VenueId.HasValue)
-        {
-            var actor = await _userRepo.GetByIdAsync(request.ActorUserId, ct);
-
-            await _venueAccessChecker.EnsureCanAccessVenueAsync(
-                request.ActorUserId,
-                actor?.Role ?? string.Empty,
-                actor?.VenueId,
-                request.VenueId.Value,
-                ct);
-        }
+        if (request.VenueId is null)
+            await _venueAccessChecker.EnsureSuperAdminAsync(request.ActorUserId, ct);
+        else
+            await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, request.VenueId.Value, ct);
 
         return await _revenueService.GetSummaryAsync(
             request.VenueId,

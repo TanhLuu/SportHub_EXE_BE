@@ -21,7 +21,7 @@ public class UpdateAiProviderSettingsHandler : IRequestHandler<UpdateAiProviderS
     public async Task<AiProviderSettingsResponse> Handle(UpdateAiProviderSettingsCommand request, CancellationToken ct)
     {
         if (string.IsNullOrWhiteSpace(request.Request.ApiKey))
-            throw new ArgumentException("API key không được để trống.");
+            throw new BadRequestException("API key không được để trống.");
 
         return await _service.UpdateSettingsAsync(request.ActorUserId, request.Request, ct);
     }

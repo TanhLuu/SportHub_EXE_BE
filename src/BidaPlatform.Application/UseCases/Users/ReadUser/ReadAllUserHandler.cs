@@ -23,21 +23,21 @@ public class ReadAllUserHandler
 
         if (request.RequesterRole == UserRole.SuperAdmin.ToString())
         {
-            users = await _userRepo.GetListUserWithVenue();
+            users = await _userRepo.GetAllWithVenueAsync(ct);
         }
         else if (request.RequesterRole == UserRole.Manager.ToString())
         {
             var manager = await _userRepo.GetByIdAsync(request.RequesterId, ct)
-                ?? throw new UnauthorizedAccessException("Không tìm thấy manager");
+                ?? throw new ForbiddenException("Không tìm thấy manager");
 
             if (manager.VenueId is null)
-                throw new UnauthorizedAccessException("Manager chưa được gán quán");
+                throw new ForbiddenException("Manager chưa được gán quán");
 
-            users = await _userRepo.GetUsersByVenueAsync(manager.VenueId.Value, ct);
+            users = await _userRepo.GetByVenueAsync(manager.VenueId.Value, ct);
         }
         else
         {
-            throw new UnauthorizedAccessException(
+            throw new ForbiddenException(
                 "Bạn không có quyền xem danh sách người dùng");
         }
 

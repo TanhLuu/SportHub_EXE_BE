@@ -10,17 +10,23 @@ public class StopSessionHandler : IRequestHandler<StopSessionCommand, SessionRes
 {
     private readonly IBilliardTableRepository _tableRepo;
     private readonly IBilliardSessionRepository _sessionRepo;
+    private readonly IVenueAccessChecker _venueAccessChecker;
+    private readonly IUnitOfWork _unitOfWork;
     private readonly IIoTControlService _iotService;
     private readonly ITableNotifier _tableNotifier;
 
     public StopSessionHandler(
         IBilliardTableRepository tableRepo,
         IBilliardSessionRepository sessionRepo,
+        IVenueAccessChecker venueAccessChecker,
+        IUnitOfWork unitOfWork,
         IIoTControlService iotService,
         ITableNotifier tableNotifier)
     {
         _tableRepo = tableRepo;
         _sessionRepo = sessionRepo;
+        _venueAccessChecker = venueAccessChecker;
+        _unitOfWork = unitOfWork;
         _iotService = iotService;
         _tableNotifier = tableNotifier;
     }
@@ -28,16 +34,15 @@ public class StopSessionHandler : IRequestHandler<StopSessionCommand, SessionRes
     public async Task<SessionResponse> Handle(StopSessionCommand request, CancellationToken ct)
     {
         var table = await _tableRepo.GetByIdWithDeviceAsync(request.TableId, ct)
-            ?? throw new KeyNotFoundException($"Không tìm thấy bàn {request.TableId}");
+            ?? throw new NotFoundException($"Không tìm thấy bàn {request.TableId}");
 
-        if (table.VenueId != request.VenueId)
-            throw new UnauthorizedAccessException("Không thể kết thúc session cho bàn của quán khác");
+        await _venueAccessChecker.EnsureCanAccessVenueAsync(request.ActorUserId, table.VenueId, ct);
 
         if (table.Status != BilliardTableStatus.Playing)
-            throw new InvalidOperationException("Bàn này không đang trong trạng thái chơi.");
+            throw new ConflictException("Bàn này không đang trong trạng thái chơi.");
 
         var session = await _sessionRepo.GetActiveSessionByTableIdAsync(request.TableId, ct)
-            ?? throw new InvalidOperationException("Không tìm thấy session đang hoạt động cho bàn này.");
+            ?? throw new ConflictException("Không tìm thấy session đang hoạt động cho bàn này.");
 
         var endTime = DateTime.UtcNow;
         var durationMinutes = (int)Math.Ceiling((endTime - session.StartTime).TotalMinutes);
@@ -58,18 +63,27 @@ public class StopSessionHandler : IRequestHandler<StopSessionCommand, SessionRes
                 : BilliardPaymentStatus.Pending;
         }
 
-        _sessionRepo.Update(session);
+        await _unitOfWork.BeginTransactionAsync(ct);
 
-        if (table.IoTDevice != null && table.IoTDevice.IsOnline)
-            await _iotService.TurnOffAsync(table.IoTDevice.IpAddress, ct);
+        try
+        {
+            // Two people can press "stop" at the same time; the bill is written once.
+            if (!await _tableRepo.TryChangeStatusAsync(
+                    table.Id, BilliardTableStatus.Playing, BilliardTableStatus.Available, ct))
+                throw new ConflictException("Bàn này không đang trong trạng thái chơi.");
 
-        table.Status = BilliardTableStatus.Available;
-        table.UpdatedAt = DateTime.UtcNow;
-        _tableRepo.Update(table);
+            await _unitOfWork.CommitAsync(ct);
+        }
+        catch
+        {
+            await _unitOfWork.RollbackAsync(ct);
+            throw;
+        }
 
-        await _sessionRepo.SaveChangesAsync(ct);
+        if (table.IoTDevice is { IsOnline: true } device)
+            await _iotService.TurnOffAsync(device.IpAddress, ct);
 
-        await _tableNotifier.NotifyTableStatusChangedAsync(table.VenueId, table.Id, table.Name, table.Status.ToString(), ct);
+        await _tableNotifier.NotifyTableStatusChangedAsync(table.VenueId, table.Id, table.Name, nameof(BilliardTableStatus.Available), ct);
 
         return new SessionResponse
         {

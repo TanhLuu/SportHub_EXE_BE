@@ -23,12 +23,7 @@ public class NotificationBroadcaster : INotificationBroadcaster
             Timestamp = DateTime.UtcNow
         };
 
-        if (venueId.HasValue)
-        {
-            await _hubContext.Clients.Group($"venue:{venueId}").SendAsync("EntityChanged", payload);
-            return;
-        }
-
-        await _hubContext.Clients.All.SendAsync("EntityChanged", payload);
+        var group = venueId.HasValue ? VenueHub.VenueGroup(venueId.Value) : VenueHub.SuperAdminGroup;
+        await _hubContext.Clients.Group(group).SendAsync("EntityChanged", payload);
     }
 }

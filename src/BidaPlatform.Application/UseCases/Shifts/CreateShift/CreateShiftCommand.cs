@@ -1,13 +1,16 @@
-using MediatR;
+using System.Globalization;
+using BidaPlatform.Application.Common.Time;
 using BidaPlatform.Application.Interfaces;
 using BidaPlatform.Application.Models.Shifts.Common;
 using BidaPlatform.Application.Models.Shifts.CreateShift;
 using BidaPlatform.Domain.Entities;
+using BidaPlatform.Domain.Enums;
 using BidaPlatform.Domain.Interfaces;
+using MediatR;
 
 namespace BidaPlatform.Application.UseCases.Shifts.CreateShift;
 
-public record CreateShiftCommand(Guid ActorUserId, string ActorRole, CreateShiftRequest Request) : IRequest<ShiftResponse>;
+public record CreateShiftCommand(Guid ActorUserId, CreateShiftRequest Request) : IRequest<ShiftResponse>;
 
 public class CreateShiftHandler : IRequestHandler<CreateShiftCommand, ShiftResponse>
 {
@@ -30,43 +33,32 @@ public class CreateShiftHandler : IRequestHandler<CreateShiftCommand, ShiftRespo
 
     public async Task<ShiftResponse> Handle(CreateShiftCommand request, CancellationToken ct)
     {
-        if (request.ActorRole is not ("SuperAdmin" or "Manager"))
-            throw new UnauthorizedAccessException("Chỉ SuperAdmin hoặc Manager mới được tạo ca");
+        var input = request.Request;
+        var actor = await _userRepository.GetByIdAsync(request.ActorUserId, ct);
+        var venueId = input.VenueId ?? actor?.VenueId
+            ?? throw new BadRequestException("VenueId không hợp lệ");
 
-        var actor = await _userRepository.GetByIdAsync(request.ActorUserId, ct)
-            ?? throw new UnauthorizedAccessException("Không tìm thấy người dùng");
+        await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, venueId, ct);
 
-        if (request.Request is null)
-            throw new ArgumentException("Request không hợp lệ");
+        var staff = input.StaffUserId.HasValue
+            ? await GetStaffOfVenueAsync(input.StaffUserId.Value, venueId, ct)
+            : null;
 
-        if (!DateTime.TryParse(request.Request.ShiftDate, out var shiftDate))
-            throw new ArgumentException("ShiftDate không hợp lệ (định dạng: yyyy-MM-dd)");
-
-        if (!TimeSpan.TryParse(request.Request.StartTime, out var startTime))
-            throw new ArgumentException("StartTime không hợp lệ (định dạng: HH:mm)");
-
-        if (!TimeSpan.TryParse(request.Request.EndTime, out var endTime))
-            throw new ArgumentException("EndTime không hợp lệ (định dạng: HH:mm)");
-
-        var venueId = request.Request.VenueId ?? actor.VenueId
-            ?? throw new ArgumentException("VenueId không hợp lệ");
-
-        await _venueAccessChecker.EnsureCanManageVenueAsync(
-            request.ActorUserId,
-            request.ActorRole,
-            actor.VenueId,
-            venueId,
-            ct);
+        // The formats were checked by CreateShiftValidator.
+        var date = DateTime.ParseExact(input.ShiftDate, "yyyy-MM-dd", CultureInfo.InvariantCulture);
+        var start = TimeSpan.ParseExact(input.StartTime, @"hh\:mm", CultureInfo.InvariantCulture);
+        var end = TimeSpan.ParseExact(input.EndTime, @"hh\:mm", CultureInfo.InvariantCulture);
 
         var shift = new WorkShift
         {
             Id = Guid.NewGuid(),
             VenueId = venueId,
-            StaffUserId = request.Request.StaffUserId,
-            Name = request.Request.Name,
-            ShiftDate = DateTime.SpecifyKind(shiftDate.Date, DateTimeKind.Utc),
-            StartTime = DateTime.SpecifyKind(DateTime.Today.Add(startTime), DateTimeKind.Utc),
-            EndTime = DateTime.SpecifyKind(DateTime.Today.Add(endTime), DateTimeKind.Utc),
+            StaffUserId = staff?.Id,
+            StaffUser = staff,
+            Name = input.Name,
+            ShiftDate = DateTime.SpecifyKind(date, DateTimeKind.Utc),
+            StartTime = VietnamTime.ToUtc(date + start),
+            EndTime = VietnamTime.ToUtc(date + end),
             IsCheckedIn = false,
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
@@ -77,31 +69,16 @@ public class CreateShiftHandler : IRequestHandler<CreateShiftCommand, ShiftRespo
         await _workShiftRepository.SaveChangesAsync(ct);
         await _notificationBroadcaster.BroadcastAsync("shift", "created", shift.VenueId);
 
-        return await Map(shift, ct);
+        return shift.ToResponse();
     }
 
-    private async Task<ShiftResponse> Map(WorkShift shift, CancellationToken ct)
+    private async Task<User> GetStaffOfVenueAsync(Guid staffUserId, Guid venueId, CancellationToken ct)
     {
-        string? staffUserName = null;
-        if (shift.StaffUserId.HasValue)
-        {
-            var staff = await _userRepository.GetByIdAsync(shift.StaffUserId.Value, ct);
-            staffUserName = staff?.FullName;
-        }
+        var staff = await _userRepository.GetByIdAsync(staffUserId, ct);
 
-        return new ShiftResponse
-        {
-            Id = shift.Id,
-            VenueId = shift.VenueId,
-            StaffUserId = shift.StaffUserId,
-            StaffUserName = staffUserName,
-            Name = shift.Name,
-            ShiftDate = shift.ShiftDate,
-            StartTime = shift.StartTime,
-            EndTime = shift.EndTime,
-            IsCheckedIn = shift.IsCheckedIn,
-            CheckedInAt = shift.CheckedInAt,
-            IsActive = shift.IsActive
-        };
+        if (staff is null || !staff.IsActive || staff.VenueId != venueId || staff.Role != nameof(UserRole.Staff))
+            throw new BadRequestException("Nhân viên không thuộc quán này hoặc đã bị khóa");
+
+        return staff;
     }
 }

@@ -1,50 +1,32 @@
-using MediatR;
 using BidaPlatform.Application.Interfaces;
 using BidaPlatform.Application.Models.Shifts.Common;
 using BidaPlatform.Domain.Interfaces;
+using MediatR;
 
 namespace BidaPlatform.Application.UseCases.Shifts.GetShiftById;
 
-public record GetShiftByIdQuery(Guid ShiftId) : IRequest<ShiftResponse>;
+public record GetShiftByIdQuery(Guid ActorUserId, Guid ShiftId) : IRequest<ShiftResponse>;
 
 public class GetShiftByIdHandler : IRequestHandler<GetShiftByIdQuery, ShiftResponse>
 {
     private readonly IWorkShiftRepository _workShiftRepository;
-    private readonly IUserRepository _userRepository;
+    private readonly IVenueAccessChecker _venueAccessChecker;
 
-    public GetShiftByIdHandler(
-        IWorkShiftRepository workShiftRepository,
-        IUserRepository userRepository)
+    public GetShiftByIdHandler(IWorkShiftRepository workShiftRepository, IVenueAccessChecker venueAccessChecker)
     {
         _workShiftRepository = workShiftRepository;
-        _userRepository = userRepository;
+        _venueAccessChecker = venueAccessChecker;
     }
 
     public async Task<ShiftResponse> Handle(GetShiftByIdQuery request, CancellationToken ct)
     {
         var shift = await _workShiftRepository.GetByIdAsync(request.ShiftId, ct)
-            ?? throw new ArgumentException("Không tìm thấy ca làm");
+            ?? throw new NotFoundException("Không tìm thấy ca làm");
 
-        string? staffUserName = null;
-        if (shift.StaffUserId.HasValue)
-        {
-            var staff = await _userRepository.GetByIdAsync(shift.StaffUserId.Value, ct);
-            staffUserName = staff?.FullName;
-        }
+        // Staff see their own shifts; everyone else has to manage the venue.
+        if (shift.StaffUserId != request.ActorUserId)
+            await _venueAccessChecker.EnsureCanManageVenueAsync(request.ActorUserId, shift.VenueId, ct);
 
-        return new ShiftResponse
-        {
-            Id = shift.Id,
-            VenueId = shift.VenueId,
-            StaffUserId = shift.StaffUserId,
-            StaffUserName = staffUserName,
-            Name = shift.Name,
-            ShiftDate = shift.ShiftDate,
-            StartTime = shift.StartTime,
-            EndTime = shift.EndTime,
-            IsCheckedIn = shift.IsCheckedIn,
-            CheckedInAt = shift.CheckedInAt,
-            IsActive = shift.IsActive
-        };
+        return shift.ToResponse();
     }
 }

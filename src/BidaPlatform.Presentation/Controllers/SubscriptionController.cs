@@ -44,7 +44,7 @@ public class SubscriptionController : ControllerBase
     [HttpGet("venues/{venueId:guid}/current")]
     public async Task<IActionResult> GetCurrent(Guid venueId)
     {
-        var targetVenueId = _currentUser.Role == "Manager" ? _currentUser.VenueId ?? venueId : venueId;
+        var targetVenueId = _currentUser.ResolveVenueId(venueId)!.Value;
         var result = await _mediator.Send(new GetCurrentSubscriptionQuery(targetVenueId));
         return Ok(result);
     }
@@ -53,7 +53,7 @@ public class SubscriptionController : ControllerBase
     [HttpGet("venues/{venueId:guid}/history")]
     public async Task<IActionResult> GetHistory(Guid venueId)
     {
-        var targetVenueId = _currentUser.Role == "Manager" ? _currentUser.VenueId ?? venueId : venueId;
+        var targetVenueId = _currentUser.ResolveVenueId(venueId)!.Value;
         var result = await _mediator.Send(new GetSubscriptionHistoryQuery(targetVenueId));
         return Ok(result);
     }

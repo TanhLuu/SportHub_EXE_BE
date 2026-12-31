@@ -19,7 +19,7 @@ public class EmailService : IEmailService
         var fromEmail = _config["Email:From"];
         var fromName = _config["Email:FromName"];
 
-        var smtp = new SmtpClient(_config["Email:SmtpHost"])
+        using var smtp = new SmtpClient(_config["Email:SmtpHost"])
         {
             Port = int.Parse(_config["Email:SmtpPort"]!),
             Credentials = new NetworkCredential(
@@ -28,7 +28,7 @@ public class EmailService : IEmailService
             EnableSsl = true
         };
 
-        var mail = new MailMessage
+        using var mail = new MailMessage
         {
             From = new MailAddress(fromEmail!, fromName),
             Subject = subject,

@@ -1,122 +1,84 @@
 using BidaPlatform.Domain.Entities;
 using BidaPlatform.Domain.Enums;
 using BidaPlatform.Infrastructure.Identity;
-using BidaPlatform.Infrastructure.Security;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 
 namespace BidaPlatform.Infrastructure.Seed;
 
+/// <summary>Only ever adds data. Existing rows are never changed or removed.</summary>
 public static class DbSeeder
 {
-    public static async Task SeedAsync(
-        AppDbContext db,
-        ILogger logger)
+    private const int MinimumPasswordLength = 12;
+    private const int DemoDays = 60;
+
+    public static async Task SeedSuperAdminAsync(
+        AppDbContext db, string? email, string? password, ILogger logger)
     {
-        await db.Database.MigrateAsync();
+        if (await db.Users.AnyAsync(u => u.Role == nameof(UserRole.SuperAdmin)))
+            return;
 
-        logger.LogInformation("Starting clean database seeding...");
-
-        // 1. Clear existing data to prevent unique constraints or foreign key errors
-        await ClearExistingDataAsync(db, logger);
-
-        // 2. Seed default SuperAdmin user
-        await SeedSuperAdminUserAsync(db, logger);
-
-        // Get SuperAdmin ID for reference in subscription seeding
-        var superAdmin = await db.Users
-            .FirstOrDefaultAsync(u => u.Role == UserRole.SuperAdmin.ToString());
-
-        if (superAdmin == null)
+        if (string.IsNullOrWhiteSpace(email) || string.IsNullOrWhiteSpace(password))
         {
-            logger.LogError("SuperAdmin could not be found or created. Aborting seed.");
+            logger.LogWarning(
+                "There is no SuperAdmin yet. Set SeedAdmin:Email and SeedAdmin:Password to create one.");
             return;
         }
 
-        // 3. Seed Venues, Managers, Staff, Subscriptions, Tables, IoT Devices and Daily Sessions
-        await SeedBulkVenuesAndSessionsAsync(db, superAdmin.Id, logger);
+        EnsureLongEnough(password, "SeedAdmin:Password");
 
-        logger.LogInformation("Database seeding completed successfully!");
-    }
-
-    private static async Task ClearExistingDataAsync(AppDbContext db, ILogger logger)
-    {
-        logger.LogInformation("Clearing existing data from tables using EF Core...");
-
-        db.BilliardSessions.RemoveRange(db.BilliardSessions);
-        db.IoTDevices.RemoveRange(db.IoTDevices);
-        db.BilliardTables.RemoveRange(db.BilliardTables);
-        db.AuthTokens.RemoveRange(db.AuthTokens);
-        db.VenueSubscriptions.RemoveRange(db.VenueSubscriptions);
-        db.WorkShifts.RemoveRange(db.WorkShifts);
-        db.AiAnalysisHistory.RemoveRange(db.AiAnalysisHistory);
-        await db.SaveChangesAsync();
-
-        // Remove existing Manager and Staff users
-        var nonAdminUsers = db.Users.Where(u => u.Role != UserRole.SuperAdmin.ToString());
-        db.Users.RemoveRange(nonAdminUsers);
-        await db.SaveChangesAsync();
-
-        // Nullify primary manager reference on venues if any
-        var venues = await db.Venues.ToListAsync();
-        foreach (var v in venues)
-        {
-            v.PrimaryManagerId = null;
-        }
-        await db.SaveChangesAsync();
-
-        // Remove all venues
-        db.Venues.RemoveRange(db.Venues);
-        await db.SaveChangesAsync();
-
-        logger.LogInformation("Existing data cleared successfully.");
-    }
-
-    private static async Task SeedSuperAdminUserAsync(
-        AppDbContext db,
-        ILogger logger)
-    {
-        const string emailPlain = "superadmin@system.com";
-        var encryptedEmail = EncryptionHelper.EncryptDeterministic(emailPlain);
-        var exists = await db.Users.AnyAsync(u => u.Email == encryptedEmail);
-
-        if (exists)
-        {
-            logger.LogInformation("SuperAdmin account already exists. Skipping seed.");
-            return;
-        }
-
-        logger.LogInformation("Seeding default SuperAdmin account...");
-
-        var superAdmin = new User
+        db.Users.Add(new User
         {
             Id = Guid.NewGuid(),
-            Email = encryptedEmail,
-            Password = BCrypt.Net.BCrypt.HashPassword("Abcd@123"),
-            FullName = EncryptionHelper.Encrypt("System Administrator"),
-            Role = UserRole.SuperAdmin.ToString(),
-            VenueId = null,
+            Email = email,
+            Password = BCrypt.Net.BCrypt.HashPassword(password),
+            FullName = "System Administrator",
+            Role = nameof(UserRole.SuperAdmin),
             IsActive = true,
             CreatedAt = DateTime.UtcNow,
             UpdatedAt = DateTime.UtcNow
-        };
-
-        db.Users.Add(superAdmin);
+        });
         await db.SaveChangesAsync();
+        logger.LogInformation("SuperAdmin account created.");
+    }
 
-        logger.LogInformation("SuperAdmin account created successfully.");
+    /// <summary>
+    /// Fills an empty database with sample venues, staff, tables, and paid sessions.
+    /// Accounts: manager{1..10}@demo.local and staff{venue}_{number}@demo.local.
+    /// </summary>
+    public static async Task SeedDemoDataAsync(AppDbContext db, string? password, ILogger logger)
+    {
+        if (await db.Venues.AnyAsync())
+            return;
+
+        EnsureLongEnough(password, "DemoData:Password");
+
+        var superAdminId = await db.Users
+            .Where(u => u.Role == nameof(UserRole.SuperAdmin))
+            .Select(u => (Guid?)u.Id)
+            .FirstOrDefaultAsync();
+
+        await SeedBulkVenuesAndSessionsAsync(db, superAdminId, password!, logger);
+    }
+
+    private static void EnsureLongEnough(string? password, string setting)
+    {
+        if (password is null || password.Length < MinimumPasswordLength)
+            throw new InvalidOperationException(
+                $"{setting} must have at least {MinimumPasswordLength} characters.");
     }
 
     private static async Task SeedBulkVenuesAndSessionsAsync(
         AppDbContext db,
-        Guid superAdminId,
+        Guid? superAdminId,
+        string password,
         ILogger logger)
     {
         var random = new Random();
         var now = DateTime.UtcNow;
 
         // Hash password once to save CPU time (hashing is slow)
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword("Abcd@123");
+        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(password);
 
         var venueNames = new[]
         {
@@ -146,8 +108,8 @@ public static class DbSeeder
             "707 Võ Văn Ngân, Phường Linh Chiểu, Thủ Đức, TP.HCM"
         };
 
-        var startDate = new DateTime(2026, 5, 1);
-        var endDate = new DateTime(2026, 7, 20);
+        var endDate = now.AddHours(7).Date.AddDays(-1);
+        var startDate = endDate.AddDays(-DemoDays);
         var dates = new List<DateTime>();
         for (var d = startDate; d <= endDate; d = d.AddDays(1))
         {
@@ -179,13 +141,13 @@ public static class DbSeeder
 
             // 2. Create Manager for Venue
             var managerId = Guid.NewGuid();
-            var managerEmail = EncryptionHelper.EncryptDeterministic($"manager{i + 1}@hubsport.com");
+            var managerEmail = $"manager{i + 1}@demo.local";
             var manager = new User
             {
                 Id = managerId,
                 Email = managerEmail,
                 Password = hashedPassword,
-                FullName = EncryptionHelper.Encrypt($"Quản lý {venueNames[i]}"),
+                FullName = $"Quản lý {venueNames[i]}",
                 Role = UserRole.Manager.ToString(),
                 VenueId = venueId,
                 IsActive = true,
@@ -201,13 +163,13 @@ public static class DbSeeder
             for (int j = 1; j <= staffCount; j++)
             {
                 var staffId = Guid.NewGuid();
-                var staffEmail = EncryptionHelper.EncryptDeterministic($"staff{i + 1}_{j}@hubsport.com");
+                var staffEmail = $"staff{i + 1}_{j}@demo.local";
                 var staff = new User
                 {
                     Id = staffId,
                     Email = staffEmail,
                     Password = hashedPassword,
-                    FullName = EncryptionHelper.Encrypt($"Nhân viên {i + 1}_{j}"),
+                    FullName = $"Nhân viên {i + 1}_{j}",
                     Role = UserRole.Staff.ToString(),
                     VenueId = venueId,
                     IsActive = true,

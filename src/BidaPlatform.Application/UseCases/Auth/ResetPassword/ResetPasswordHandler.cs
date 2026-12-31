@@ -1,3 +1,4 @@
+﻿using BidaPlatform.Domain.Enums;
 using MediatR;
 using BidaPlatform.Domain.Interfaces;
 
@@ -5,14 +6,11 @@ namespace BidaPlatform.Application.UseCases.Auth.ResetPassword;
 
 public class ResetPasswordHandler : IRequestHandler<ResetPasswordCommand>
 {
-    private readonly IUserRepository _userRepo;
     private readonly IAuthTokenRepository _tokenRepo;
 
     public ResetPasswordHandler(
-        IUserRepository userRepo,
         IAuthTokenRepository tokenRepo)
     {
-        _userRepo = userRepo;
         _tokenRepo = tokenRepo;
     }
 
@@ -21,29 +19,21 @@ public class ResetPasswordHandler : IRequestHandler<ResetPasswordCommand>
     CancellationToken ct)
     {
         var tokenEntity =
-            await _tokenRepo.GetRefreshTokenAsync(request.Token, ct);
+            await _tokenRepo.GetActiveTokenAsync(request.Token, AuthTokenType.PasswordReset, ct);
 
         if (tokenEntity == null ||
             tokenEntity.RefreshTokenExpiresAt < DateTime.UtcNow)
-            throw new UnauthorizedAccessException("Reset token không hợp lệ");
+            throw new BadRequestException("Reset token không hợp lệ");
 
         var user = tokenEntity.User
-            ?? throw new UnauthorizedAccessException();
+            ?? throw new BadRequestException("Reset token không hợp lệ");
 
         // 🔐 Update password
         user.Password = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
-        _userRepo.UpdatePasswordOnly(user);
 
-        // 🔥 Revoke reset token
-        tokenEntity.IsRevoked = true;
-        _tokenRepo.Update(tokenEntity);
-
-        // 🔥 Revoke all sessions
-        foreach (var t in user.AuthTokens)
-        {
-            t.IsRevoked = true;
-            _tokenRepo.Update(t);
-        }
+        // Ends every session, including this reset token.
+        foreach (var token in user.AuthTokens)
+            token.IsRevoked = true;
 
         await _tokenRepo.SaveChangeAsync(ct);
     }

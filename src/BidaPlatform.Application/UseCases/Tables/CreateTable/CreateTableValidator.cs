@@ -1,3 +1,4 @@
+using BidaPlatform.Application.Common.Validation;
 using FluentValidation;
 
 namespace BidaPlatform.Application.UseCases.Tables.CreateTable;
@@ -18,5 +19,9 @@ public class CreateTableValidator : AbstractValidator<CreateTableCommand>
 
         RuleFor(x => x.PricePerHour)
             .GreaterThan(0).WithMessage("Giá mỗi giờ phải lớn hơn 0");
+
+        RuleFor(x => x.DeviceIpAddress)
+            .Must(LanAddress.IsValid).WithMessage(LanAddress.ErrorMessage)
+            .When(x => !string.IsNullOrWhiteSpace(x.DeviceIpAddress));
     }
 }

@@ -54,6 +54,14 @@ public class BilliardTableRepository : IBilliardTableRepository
             .Include(x => x.IoTDevice)
             .ToListAsync(ct);
 
+    public async Task<bool> TryChangeStatusAsync(
+        Guid id, BilliardTableStatus from, BilliardTableStatus to, CancellationToken ct = default)
+        => await _db.BilliardTables
+            .Where(x => x.Id == id && x.Status == from)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(x => x.Status, to)
+                .SetProperty(x => x.UpdatedAt, DateTime.UtcNow), ct) == 1;
+
     public async Task AddAsync(BilliardTable table, CancellationToken ct = default)
         => await _db.BilliardTables.AddAsync(table, ct);
 

@@ -1,3 +1,4 @@
+﻿using BidaPlatform.Domain.Enums;
 using MediatR;
 using BidaPlatform.Application.Models.Auth.RefreshToken;
 using BidaPlatform.Domain.Entities;
@@ -27,7 +28,7 @@ public class RefreshTokenHandler
         CancellationToken cancellationToken)
     {
         var oldToken = await _authTokenRepository
-            .GetRefreshTokenAsync(request.RefreshToken, cancellationToken);
+            .GetActiveTokenAsync(request.RefreshToken, AuthTokenType.Refresh, cancellationToken);
 
         if (oldToken == null ||
             oldToken.IsRevoked ||

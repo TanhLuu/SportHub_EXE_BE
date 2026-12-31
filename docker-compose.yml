@@ -12,6 +12,7 @@ services:
       retries: 10
 
   api:
+    image: ghcr.io/tanhluu/sporthub-api:latest
     build: .
     depends_on:
       db:

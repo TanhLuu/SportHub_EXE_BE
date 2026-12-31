@@ -45,6 +45,13 @@ cp .env.example .env   # then fill in the required values
 docker compose up --build
 ```
 
+To use the published image `ghcr.io/tanhluu/sporthub-api` instead of building it:
+
+```bash
+docker compose pull
+docker compose up --no-build
+```
+
 The API listens on `http://localhost:7019`, with Swagger at `/swagger`. The SuperAdmin from `.env`
 is created on the first start.
 

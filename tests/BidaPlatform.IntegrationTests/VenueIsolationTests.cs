@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -133,7 +134,8 @@ public class VenueIsolationTests(ApiFactory api) : IClassFixture<ApiFactory>
         var anonymous = await api.CreateClient().PostAsync("/hubs/tables/negotiate?negotiateVersion=1", null);
         Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
 
-        var received = new List<Guid>();
+        // Messages keep arriving while the list is checked below.
+        var received = new ConcurrentQueue<Guid>();
         var ownUpdate = new TaskCompletionSource();
         await using var connection = new HubConnectionBuilder()
             // The query string asks for the other venue, as an attacker would.
@@ -147,7 +149,7 @@ public class VenueIsolationTests(ApiFactory api) : IClassFixture<ApiFactory>
         connection.On<JsonElement>("TableStatusChanged", message =>
         {
             var venueId = message.GetProperty("venueId").GetGuid();
-            received.Add(venueId);
+            received.Enqueue(venueId);
             if (venueId == mine.Id)
                 ownUpdate.TrySetResult();
         });
